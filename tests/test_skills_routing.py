@@ -109,7 +109,7 @@ def test_tarefa_de_prospeccao_executa_de_ponta_a_ponta(gerente):
 
 def test_todos_os_bots_tem_campo_skills():
     bots = {b["nome"]: b for b in store.listar_bots()}
-    assert len(bots) == 9
+    assert len(bots) == 10
     assert all("skills" in b for b in bots.values())
 
 
@@ -135,6 +135,9 @@ def test_skills_por_bot():
     # customer_outreach (dono principal: caca_clientes).
     assert bots["sdr"] == []
     assert bots["automacao"] == []
+    # A Central não tem skill própria (como o SDR): segue o playbook
+    # customer_outreach como referência (dono principal: caca_clientes).
+    assert bots["central"] == []
 
 
 def test_api_lista_skills_dos_bots():
@@ -147,10 +150,11 @@ def test_api_lista_skills_dos_bots():
     assert bots["automacao"]["skills"] == []
 
 
-def test_registro_tem_9_classes():
-    assert len(registry.CLASSES_DISPONIVEIS) == 9
+def test_registro_tem_10_classes():
+    assert len(registry.CLASSES_DISPONIVEIS) == 10
     assert "caca_clientes" in registry.CLASSES_DISPONIVEIS
     assert "sdr" in registry.CLASSES_DISPONIVEIS
+    assert "central" in registry.CLASSES_DISPONIVEIS
 
 
 # ---------------------------------------------------------- bot caca_clientes

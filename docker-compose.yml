@@ -12,3 +12,20 @@ services:
     environment:
       BOT_AGENCY_DB: /app/data/bot-agency.db
     restart: unless-stopped
+
+  # Central de Atendimento: roda a mesma imagem (a Central vive dentro
+  # da API, prefixo /central) numa segunda porta, compartilhando o mesmo
+  # SQLite em ./data. No MVP os adaptadores de canal são mocks: nenhum
+  # envio real sai sem credencial no .env (ver .env.example).
+  central:
+    build: .
+    container_name: bot-agency-central
+    ports:
+      - "8001:8000"
+    volumes:
+      - ./data:/app/data
+    env_file:
+      - .env
+    environment:
+      BOT_AGENCY_DB: /app/data/bot-agency.db
+    restart: unless-stopped

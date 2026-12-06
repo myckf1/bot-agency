@@ -69,3 +69,10 @@ bots:
     capacidades: [prospeccao, icp, qualificacao, copywriting, crm, campanhas]
     skills: []
     ativo: true
+  - nome: central
+    descricao: Caixa de entrada unificada (WhatsApp, Instagram, Facebook, Telegram, webchat) — responde dentro de limites e transfere para humano o que é complexo ou sensível.
+    papel: Central de Atendimento
+    prioridade: 8
+    capacidades: [central, inbox, fluxos, canais]
+    skills: []
+    ativo: true

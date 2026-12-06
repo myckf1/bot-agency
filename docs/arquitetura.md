@@ -131,12 +131,39 @@ de tarefas em produção continua sendo o orquestrador determinístico.
   `automation` → `automacao`; `meta` (`compliance-checker`) → Gerente
   (guardrails antes de aprovar qualquer saída).
 
+### 6. Central de Atendimento: Chatwoot + Typebot como conceitos, não como código
+
+A Central (`app/central/`, API `/central`) é a caixa de entrada
+unificada: WhatsApp, Instagram, Facebook, Telegram e webchat entram
+pela mesma fila. Referências de arquitetura (nada copiado — Chatwoot e
+Typebot são AGPL, o código aqui é original):
+- Chatwoot: inbox por canal, conversa com status/prioridade/fila/
+  responsável, contato (visitante/lead/cliente), horário de
+  atendimento com mensagem fora de horário, transferência humana.
+- Typebot: fluxo como grafo de blocos (mensagem, pergunta, condição,
+  buscar_base, transferir, encerrar) com variáveis; o `viewer` executa
+  e o `builder` desenha — aqui o `GET /central/fluxos/{id}/visualizar`
+  devolve nós + arestas para o dashboard e o `POST /testar` simula a
+  seco, sem tocar no banco.
+- O SDR já existia com CRM/leads e compliance: a Central reutiliza —
+  o contato vincula ao lead do SDR (`lead_id`, com auto-vínculo por
+  e-mail) e a conversa mostra o estágio do lead; opt-out, bloqueio e
+  limite diário seguem o mesmo padrão do `app/sdr/compliance.py`.
+- Respostas automáticas são registradas como "simuladas" na conversa
+  (existem na caixa de entrada); o envio real passa pelo adaptador do
+  canal, que exige credencial no `.env` e aprovação humana quando a
+  mensagem é sensível/comercial. Compras, vendas e dados pessoais caem
+  em transferência humana por padrão.
+
 ## O que fica mockado (sem credencial)
 
 - Publishers de redes sociais, adapters de marketplace (Shopee/ML/
   Amazon) e de afiliados: dados de exemplo locais. Publicação real só
   existe depois que o Myck conectar a conta via OAuth — fora do MVP.
 - Envio do SDR: simulado no MVP (sem SMTP/API, o envio é recusado).
+- Adaptadores da Central (WhatsApp/Instagram/Facebook/Telegram):
+  mocks no MVP — sem token no `.env`, o envio é recusado; com token,
+  o envio continua simulado até o provedor real plugar na interface.
 - `ProvedorLocal`: sugestões por regras, marcadas `llm: False`.
 
 ## Segurança
@@ -158,5 +185,7 @@ curl localhost:8000/api/saude   # {"status": "ok"}
 # Demonstração: POST /tasks {"titulo": "Preparar campanha de ofertas da semana", ...}
 # -> subtarefas em GET /tasks/{id} -> aprovação pendente em GET /aprovacoes
 # -> POST /tasks/{id}/aprovar -> tarefa concluída
+# Central: POST /central/webhook/whatsapp {"identificador": "+5581999990000", "texto": "Qual o horário de atendimento?"}
+# -> resposta da base em GET /central/conversas/1 -> métricas em GET /central/metricas
 docker compose config           # válido (o daemon pode estar bloqueado na VM)
 ```

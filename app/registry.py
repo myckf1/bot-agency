@@ -14,6 +14,7 @@ from app.bots.afiliados import AfiliadosBot
 from app.bots.atendimento import AtendimentoBot
 from app.bots.automacao import AutomacaoBot
 from app.bots.caca_clientes import CacaClientesBot
+from app.bots.central import CentralBot
 from app.bots.dados import DadosBot
 from app.bots.marketplace import MarketplaceBot
 from app.bots.pesquisa import PesquisaBot
@@ -32,6 +33,7 @@ CLASSES_DISPONIVEIS = {
     "automacao": AutomacaoBot,
     "caca_clientes": CacaClientesBot,
     "sdr": SDRBot,
+    "central": CentralBot,
 }
 
 CAMINHO_YAML_PADRAO = os.path.join(os.path.dirname(os.path.dirname(__file__)), "bots.yaml")

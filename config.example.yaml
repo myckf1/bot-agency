@@ -59,3 +59,17 @@ integracoes:
     adaptador: "exemplo"     # troque por "shopee", "mercado_livre", etc. quando existir
   afiliados:
     adaptador: "exemplo"
+
+# Central de Atendimento (ver app/central/): caixa de entrada unificada
+# com canais mock no MVP — nenhum envio real sem credencial no .env.
+# PostgreSQL/Redis são opção futura: o MVP usa o mesmo SQLite da agência.
+central:
+  canais: [whatsapp, instagram, facebook, telegram, webchat]
+  memoria_max_mensagens: 20   # quantas mensagens recentes entram no contexto
+  auto_max_por_conversa: 5    # respostas automáticas antes de transferir p/ humano
+  horario_inicio: "09:00"
+  horario_fim: "18:00"
+  fuso_horario: "America/Sao_Paulo"
+  fila_padrao: "geral"
+  # Credenciais só por variável de ambiente (ver .env.example):
+  # WHATSAPP_TOKEN, INSTAGRAM_TOKEN, FACEBOOK_TOKEN, TELEGRAM_TOKEN.

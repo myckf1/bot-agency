@@ -18,6 +18,11 @@ Endpoints:
 - GET  /logs            -> logs de execução (?tarefa_id=)
 - SDR (prefixo /sdr): ICPs, leads, pontuação, copy, campanhas,
   aprovações, envio (simulado no MVP), bloqueios, métricas e CSV.
+- Central de Atendimento (prefixo /central): caixa de entrada unificada
+  (WhatsApp, Instagram, Facebook, Telegram, webchat), fluxos
+  conversacionais, base de conhecimento, transferência humana, aprovação
+  de mensagem sensível, LGPD (opt-out, bloqueio, exclusão) e métricas.
+  O envio é simulado no MVP — nada sai de verdade.
 
 Nada aqui exige credencial: os bots usam só dados locais e páginas
 públicas. O bot de redes sociais nunca publica sem aprovação humana.
@@ -33,6 +38,8 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from app import registry, store
+from app.central import store as central_store
+from app.central.router import router as central_router
 from app.orchestrator import Orquestrador
 from app.sdr import store as sdr_store
 from app.sdr.router import router as sdr_router
@@ -42,12 +49,14 @@ from app.sdr.router import router as sdr_router
 async def lifespan(app: FastAPI):
     store.init_db()
     sdr_store.init_sdr_db()
+    central_store.init_central_db()
     registry.sincronizar_bots()
     yield
 
 
 app = FastAPI(title="Bot Agency", version="1.2.0", lifespan=lifespan)
 app.include_router(sdr_router)
+app.include_router(central_router)
 orquestrador = Orquestrador()
 
 

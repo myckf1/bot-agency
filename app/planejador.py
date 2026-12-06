@@ -123,6 +123,7 @@ def planejar(titulo: str, descricao: str, capacidade: str, entrada: dict | None 
         "automacao": "automacao",
         "sdr": "sdr",
         "caca_clientes": "caca_clientes",
+        "central": "central",
     }
     if capacidade_norm in _CAPACIDADE_PARA_BOT:
         bot = _CAPACIDADE_PARA_BOT[capacidade_norm]

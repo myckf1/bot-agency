@@ -35,6 +35,7 @@ segredo vai para variáveis de ambiente (`.env`).
 | `automacao` | Monitoramento e automação | 5 | automacao, monitoramento, preco | — (nenhuma) | Verifica se um site respondeu e se mudou (hash); procura preços em R$ na página |
 | `caca_clientes` | Prospecção de clientes | 8 | prospeccao, clientes, outreach, marcas, parcerias | customer_outreach | Prospecta marcas para parcerias de UGC e freela: sugere segmentos, prepara o rascunho da abordagem e monta a estrutura do mídia kit. **Nunca envia sozinho** — o Myck aprova cada abordagem antes do envio |
 | `sdr` | Prospecção e vendas (SDR) | 8 | prospeccao, icp, qualificacao, copywriting, crm, campanhas | — (usa o playbook customer_outreach como referência) | Pipeline completo de vendas: ICP, scoring, copy, CRM, campanhas e aprovação humana. **Nunca envia sozinho** — o envio é simulado no MVP |
+| `central` | Central de Atendimento | 8 | central, inbox, fluxos, canais | — (usa o playbook customer_outreach como referência) | Caixa de entrada unificada (WhatsApp, Instagram, Facebook, Telegram, webchat): recebe, responde dentro de limites e transfere para humano o que é complexo ou sensível. **Envio simulado no MVP** |
 
 Cada bot tem **papel, prioridade, status (ativo/inativo), skills, resultados e
 histórico de execuções** — visíveis em `GET /bots`, em
@@ -143,6 +144,57 @@ Referências de conceito (nada copiado por inteiro): `open-ai-sales-agent`
 (sub-agentes por ICP, verificação de e-mail, outreach só com aprovação),
 `marketingskills` (playbooks de cold-email e copywriting) e `SalesShortcut`
 (serviços separados de lead finder, lead manager e SDR).
+
+### A Central de Atendimento (redes sociais)
+
+É a caixa de entrada unificada da agência. Vive no pacote `app/central/`
+e na API com prefixo `/central`:
+
+| Área | O que faz |
+| --- | --- |
+| Caixa de entrada | Conversas de WhatsApp, Instagram, Facebook, Telegram e webchat numa só fila, com status (aberta → em atendimento → aguardando humano → resolvida), prioridade, fila e responsável |
+| Adaptadores | Um por canal, com interface comum; no MVP todos são mocks — sem credencial no `.env`, o envio é recusado; com credencial, continua simulado até o provedor real plugar |
+| Fluxos | Grafo de blocos (mensagem, pergunta, condição, buscar_base, transferir, encerrar) com variáveis; validação, visualização (nós + arestas) e simulação seca no dashboard; o fluxo de exemplo "Boas-vindas e triagem" já vem carregado |
+| Memória | Só as N mensagens mais recentes entram no contexto (`CENTRAL_MEMORIA_MAX`, padrão 20) |
+| Base de conhecimento | Documentos locais + busca por similaridade simples, sem API paga; a resposta cita a fonte e, sem base, a IA não inventa — transfere para humano |
+| Transferência humana | Fila humana (geral, vendas, suporte, financeiro) com motivo e prioridade; compras, vendas e dados pessoais caem aqui por padrão |
+| Aprovação | Mensagem sensível/comercial nasce como rascunho pendente; só sai depois de aprovada (e o envio é simulado no MVP) |
+| LGPD | Opt-out e bloqueio barram qualquer contato; exclusão apaga os dados pessoais do contato e anonimiza as mensagens de entrada dele |
+| CRM | O contato vincula ao lead do SDR (`lead_id`, com auto-vínculo por e-mail); a conversa mostra o estágio do lead |
+| Horário e limites | Atendimento em dias úteis 09:00–18:00 (configurável); fora do horário, mensagem automática e a conversa fica aguardando; no máximo 5 respostas automáticas por conversa antes de transferir |
+
+**Envio (simulado no MVP):** responder pela API (`POST /central/conversas/{id}/responder`)
+ou aprovar e enviar um rascunho (`POST /central/aprovacoes/{id}/enviar`) só registra
+um envio simulado — e só com credencial do canal configurada (`WHATSAPP_TOKEN`,
+`INSTAGRAM_TOKEN`, `FACEBOOK_TOKEN` ou `TELEGRAM_TOKEN` no `.env`). Sem credencial,
+o envio é recusado com erro claro. O envio real (API do canal) fica para depois do MVP.
+
+Fluxo de exemplo:
+
+```bash
+# 1. Simular a chegada de uma mensagem (webhook de teste)
+curl -X POST localhost:8000/central/webhook/whatsapp \
+  -H 'Content-Type: application/json' \
+  -d '{"identificador": "+5581999990000", "texto": "Qual o horário de atendimento?"}'
+
+# 2. Ver a conversa (histórico completo) e a decisão da Central
+curl localhost:8000/central/conversas/1
+
+# 3. Métricas: tempo de 1ª resposta, resolvidas por IA vs humano, fila, por canal
+curl localhost:8000/central/metricas
+
+# 4. Mensagem sensível vai para aprovação (rascunho), não sai direto
+curl -X POST localhost:8000/central/conversas/1/rascunhos \
+  -H 'Content-Type: application/json' -d '{"texto": "Oferta relâmpago: 50% de desconto hoje!"}'
+curl localhost:8000/central/aprovacoes
+curl -X POST localhost:8000/central/aprovacoes/1/aprovar -H 'Content-Type: application/json' -d '{}'
+curl -X POST localhost:8000/central/aprovacoes/1/enviar
+```
+
+Referências de arquitetura (conceitos, nada copiado — Chatwoot e Typebot
+são AGPL): Chatwoot (inbox por canal, conversa com status/prioridade/
+fila/responsável, contato, horário de atendimento) e Typebot (fluxo como
+grafo de blocos com variáveis; builder visual + viewer que executa).
 
 ## Como o gerente escolhe o bot (roteamento)
 
@@ -255,7 +307,9 @@ docker compose up --build
 ```
 
 A API fica em **http://localhost:8000** e o banco SQLite persiste no
-volume `./data`. Para parar: `docker compose down`.
+volume `./data`. A Central de Atendimento sobe junto num segundo
+serviço (`central`, porta **8001** — mesma imagem e mesmo banco).
+Para parar: `docker compose down`.
 
 ## Variáveis de ambiente
 
@@ -270,6 +324,15 @@ volume `./data`. Para parar: `docker compose down`.
 | `GEMINI_API_KEY` | — | Chave gratuita do Google Gemini (plano gratuito: não envie dados sensíveis) |
 | `OPENAI_API_KEY` | — | Chave da OpenAI (só se `LLM_PROVEDOR=openai`) |
 | `LITELLM_API_KEY` | — | Chave do LiteLLM (só se `LLM_PROVEDOR=litellm`) |
+| `WHATSAPP_TOKEN` | — | Credencial do canal WhatsApp da Central (sem ela, o envio é recusado) |
+| `INSTAGRAM_TOKEN` | — | Credencial do canal Instagram da Central |
+| `FACEBOOK_TOKEN` | — | Credencial do canal Facebook da Central |
+| `TELEGRAM_TOKEN` | — | Credencial do canal Telegram da Central |
+| `CENTRAL_MEMORIA_MAX` | `20` | Mensagens recentes que entram no contexto da conversa |
+| `CENTRAL_AUTO_MAX_POR_CONVERSA` | `5` | Respostas automáticas por conversa antes de transferir p/ humano |
+| `CENTRAL_HORARIO_INICIO` | `09:00` | Início do atendimento |
+| `CENTRAL_HORARIO_FIM` | `18:00` | Fim do atendimento |
+| `CENTRAL_FILA_PADRAO` | `geral` | Fila padrão da transferência humana |
 
 Nenhuma chave de API externa é obrigatória: com `LLM_PROVEDOR=local`
 a agência roda sem LLM e sem chave. Os bots usam só dados locais
@@ -475,19 +538,24 @@ bot-agency/
 │   ├── bots/            # Bots especializados (mesma interface BotBase)
 │   │   ├── atendimento.py / redes_sociais.py / marketplace.py
 │   │   ├── afiliados.py / pesquisa.py / dados.py / automacao.py
-│   │   ├── caca_clientes.py / sdr.py
+│   │   ├── caca_clientes.py / sdr.py / central.py
 │   │   ├── http.py      # Cliente HTTP (proxy + TLS do ambiente)
 │   │   └── data/faq.json + campanhas_exemplo.json
 │   ├── sdr/             # Pacote SDR: models, store, scoring, copygen,
 │   │   │                # prospeccao, crm, compliance, envio (stub), router
 │   │   └── __init__.py
+│   ├── central/         # Central de Atendimento: models, store,
+│   │   │                # adaptadores (mock), fluxos, base_conhecimento,
+│   │   │                # motor, compliance, metricas, router
+│   │   ├── __init__.py
+│   │   └── data/fluxo_boas_vindas.json + base_exemplo.json
 │   └── static/index.html  # Dashboard (HTML + JS, sem build)
 ├── bots.yaml            # Bots iniciais: papel, prioridade, capacidades
 ├── config.example.yaml  # Exemplo de configuração (sem credenciais)
 ├── LICENSE              # MIT
-├── tests/               # pytest (API, orquestrador e cada bot)
+├── tests/               # pytest (API, orquestrador, SDR, Central e cada bot)
 ├── Dockerfile
-├── docker-compose.yml   # serviço único na porta 8000, volume ./data
+├── docker-compose.yml   # bot-agency (8000) + central (8001), volume ./data
 ├── requirements.txt
 ├── .env.example
 └── README.md
@@ -514,3 +582,8 @@ de copyright.
 - O SDR **nunca envia sem aprovação humana explícita** e sem credencial
   configurada; lead sem consentimento, em opt-out ou na lista de bloqueio
   nunca recebe mensagem (LGPD).
+- A Central **nunca envia de verdade no MVP** (adaptadores mock, envio
+  simulado); mensagem sensível/comercial só sai depois de aprovada por
+  um humano; compras, vendas e dados pessoais caem em transferência
+  humana por padrão; contato em opt-out ou bloqueado nunca recebe
+  mensagem; a exclusão (LGPD) apaga os dados pessoais do contato.

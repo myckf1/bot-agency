@@ -97,6 +97,37 @@
   </section>
 
   <section>
+    <h2>Central de Atendimento — caixa de entrada unificada <button class="sec" onclick="carregar()">↻ Atualizar</button></h2>
+    <div id="central-metricas" class="muted">Carregando métricas da Central…</div>
+    <h3 style="margin:14px 0 8px;font-size:15px">Simular entrada (webhook de teste)</h3>
+    <form id="form-central-entrada">
+      <select id="central-canal">
+        <option value="whatsapp">WhatsApp</option>
+        <option value="instagram">Instagram</option>
+        <option value="facebook">Facebook</option>
+        <option value="telegram">Telegram</option>
+        <option value="webchat">Webchat</option>
+      </select>
+      <input id="central-identificador" placeholder="Identificador do contato (ex.: +5581999990000)" required>
+      <input id="central-texto" placeholder="Mensagem do contato" required style="flex:2 1 260px">
+      <button type="submit">Enviar para a Central</button>
+    </form>
+    <div id="central-decisao" class="muted" style="margin-top:8px"></div>
+    <h3 style="margin:14px 0 8px;font-size:15px">Conversas</h3>
+    <table><thead><tr><th>#</th><th>Canal</th><th>Contato</th><th>Status</th><th>Prioridade</th><th>Fila</th><th>Responsável</th><th>Ações</th></tr></thead>
+    <tbody id="tabela-central-conversas"></tbody></table>
+    <div id="detalhe-central" style="margin-top:12px"></div>
+    <h3 style="margin:14px 0 8px;font-size:15px">Aprovações — mensagens sensíveis/comerciais</h3>
+    <table><thead><tr><th>#</th><th>Conversa</th><th>Motivo</th><th>Texto</th><th>Estado</th><th>Ações</th></tr></thead>
+    <tbody id="tabela-central-aprovacoes"></tbody></table>
+    <p class="muted">O envio é simulado no MVP: sem credencial do canal no .env (WHATSAPP_TOKEN, INSTAGRAM_TOKEN, FACEBOOK_TOKEN, TELEGRAM_TOKEN), o envio é recusado. Mensagem sensível/comercial só sai depois de aprovada aqui.</p>
+    <h3 style="margin:14px 0 8px;font-size:15px">Fluxos conversacionais</h3>
+    <table><thead><tr><th>#</th><th>Nome</th><th>Blocos</th><th>Ativo</th><th>Ações</th></tr></thead>
+    <tbody id="tabela-central-fluxos"></tbody></table>
+    <div id="detalhe-fluxo" style="margin-top:12px"></div>
+  </section>
+
+  <section>
     <h2>Logs</h2>
     <table><thead><tr><th>Quando</th><th>Tarefa</th><th>Nível</th><th>Mensagem</th></tr></thead>
     <tbody id="tabela-logs"></tbody></table>
@@ -144,6 +175,101 @@ async function carregar() {
   document.getElementById('tabela-logs').innerHTML = logs.slice(0, 30).map(l => `<tr>
     <td>${l.criado_em}</td><td>${l.tarefa_id ?? '—'}</td><td>${l.nivel}</td><td>${l.mensagem}</td></tr>`).join('');
   await carregarSDR();
+  await carregarCentral();
+}
+async function carregarCentral() {
+  try {
+    const m = await api('/central/metricas');
+    document.getElementById('central-metricas').innerHTML =
+      `<b>${m.total_conversas}</b> conversa(s) · ` +
+      Object.entries(m.por_status).map(([e, n]) => `${e}: ${n}`).join(' · ') +
+      ` · tempo médio da 1ª resposta: ${m.tempo_primeira_resposta_segundos_medio ?? '—'}s · ` +
+      `resolvidas por IA: ${m.resolvidas_por_ia} · por humano: ${m.resolvidas_por_humano} · ` +
+      `fila aguardando humano: ${Object.entries(m.fila_aguardando_humano).map(([f, n]) => `${f}: ${n}`).join(', ') || 'vazia'}`;
+    const conversas = await api('/central/conversas');
+    document.getElementById('tabela-central-conversas').innerHTML = conversas.map(c => `<tr>
+      <td>${c.id}</td><td>${(c.canal && c.canal.tipo) || '—'}</td>
+      <td>${(c.contato && (c.contato.nome || c.contato.identificador)) || '—'}</td>
+      <td>${estadoHtml(c.status)}</td><td>${c.prioridade}</td><td>${c.fila}</td>
+      <td>${c.responsavel || '—'}</td>
+      <td><button class="sec" onclick="verConversa(${c.id})">Ver</button>
+        ${c.status !== 'resolvida' ? `<button onclick="resolverConversa(${c.id})">Resolver</button>` : ''}</td></tr>`).join('')
+      || '<tr><td colspan="8">Nenhuma conversa ainda — simule uma entrada acima.</td></tr>';
+    const aprovacoes = await api('/central/aprovacoes');
+    document.getElementById('tabela-central-aprovacoes').innerHTML = aprovacoes.map(a => `<tr>
+      <td>${a.id}</td><td>#${a.conversa_id}</td><td>${a.motivo_sensivel || '—'}</td>
+      <td class="mono">${(a.texto || '').slice(0, 120)}</td><td>${estadoHtml(a.estado)}</td>
+      <td>${a.estado === 'pendente'
+        ? `<button onclick="decidirAprovacaoCentral(${a.id}, 'aprovar')">Aprovar</button>
+           <button class="danger" onclick="decidirAprovacaoCentral(${a.id}, 'rejeitar')">Rejeitar</button>`
+        : (a.estado === 'aprovada'
+          ? `<button onclick="enviarAprovacaoCentral(${a.id})">Enviar (simulado)</button>` : '—')}</td></tr>`).join('')
+      || '<tr><td colspan="6">Nenhuma mensagem aguardando aprovação.</td></tr>';
+    const fluxos = await api('/central/fluxos');
+    document.getElementById('tabela-central-fluxos').innerHTML = fluxos.map(f => `<tr>
+      <td>${f.id}</td><td><b>${f.nome}</b><br><span class="muted">${f.descricao || ''}</span></td>
+      <td>${f.blocos.length}</td><td class="${f.ativo ? 'ativo' : 'inativo'}">${f.ativo ? 'ativo' : 'inativo'}</td>
+      <td><button class="sec" onclick="verFluxo(${f.id})">Ver fluxo</button></td></tr>`).join('')
+      || '<tr><td colspan="5">Nenhum fluxo ainda — crie pela API (POST /central/fluxos).</td></tr>';
+  } catch (err) {
+    document.getElementById('central-metricas').textContent = 'Central indisponível: ' + err.message;
+  }
+}
+async function verConversa(id) {
+  const c = await api(`/central/conversas/${id}`);
+  const hist = c.historico.map(m => `<tr><td>${m.criado_em}</td><td>${m.direcao}</td><td>${m.remetente}</td>
+    <td>${m.texto}</td><td>${m.origem || '—'}</td><td>${m.sensivel ? 'sim' : 'não'}</td><td>${m.estado}</td></tr>`).join('');
+  document.getElementById('detalhe-central').innerHTML = `<h3>Conversa #${c.id} — ${c.contato ? (c.contato.nome || c.contato.identificador) : ''} (${c.canal ? c.canal.tipo : ''})</h3>
+    <p class="muted">Status: ${c.status} · prioridade: ${c.prioridade} · fila: ${c.fila} · responsável: ${c.responsavel || '—'}${c.lead ? ` · lead SDR #${c.lead.id} (${c.lead.estagio})` : ''}</p>
+    <table><thead><tr><th>Quando</th><th>Direção</th><th>Quem</th><th>Texto</th><th>Origem</th><th>Sensível</th><th>Estado</th></tr></thead><tbody>${hist || '<tr><td colspan="7">Sem mensagens.</td></tr>'}</tbody></table>
+    <form onsubmit="responderConversa(event, ${c.id})" style="margin-top:10px">
+      <input id="resposta-${c.id}" placeholder="Responder como humano (mensagem sensível vai para aprovação)" style="flex:2 1 300px" required>
+      <button type="submit">Responder</button>
+      <button type="button" class="sec" onclick="transferirConversa(${c.id})">Transferir p/ humano</button>
+    </form>`;
+}
+async function responderConversa(e, id) {
+  e.preventDefault();
+  const texto = document.getElementById(`resposta-${id}`).value;
+  try {
+    await api(`/central/conversas/${id}/responder`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto }) });
+  } catch (err) {
+    if (err.message.includes('sensível')) {
+      await api(`/central/conversas/${id}/rascunhos`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto }) });
+      alert('Mensagem sensível: foi para a fila de aprovação.');
+    } else { alert(err.message); }
+  }
+  carregar();
+}
+async function transferirConversa(id) {
+  const motivo = prompt('Motivo da transferência:', 'atendimento humano solicitado');
+  if (!motivo) return;
+  await api(`/central/conversas/${id}/transferir`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ motivo }) });
+  carregar();
+}
+async function resolverConversa(id) {
+  await api(`/central/conversas/${id}/resolver?por=humano`, { method: 'POST' });
+  carregar();
+}
+async function decidirAprovacaoCentral(id, acao) {
+  await api(`/central/aprovacoes/${id}/${acao}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  carregar();
+}
+async function enviarAprovacaoCentral(id) {
+  try {
+    const r = await api(`/central/aprovacoes/${id}/enviar`, { method: 'POST' });
+    alert(r.resumo || JSON.stringify(r));
+  } catch (err) { alert(err.message); }
+  carregar();
+}
+async function verFluxo(id) {
+  const v = await api(`/central/fluxos/${id}/visualizar`);
+  const nos = v.nos.map(n => `<div style="border:1px solid #7c3aed;border-radius:8px;padding:8px 12px;margin:6px 0;background:#0f0f1a">
+    <b>${n.id}</b> · ${n.tipo} — ${n.rotulo}</div>`).join('');
+  const arestas = v.arestas.map(a => `${a.de} → ${a.para}${a.rotulo ? ` (${a.rotulo})` : ''}`).join('<br>');
+  document.getElementById('detalhe-fluxo').innerHTML = `<h3>Fluxo: ${v.nome}</h3>${nos}
+    <p class="muted">Ligações:<br>${arestas || '—'}</p>
+    <p class="muted">Para editar, use a API (PATCH /central/fluxos/${id} com os blocos em JSON) ou o teste seco (POST /central/fluxos/${id}/testar).</p>`;
 }
 async function carregarSDR() {
   try {
@@ -214,6 +340,19 @@ document.getElementById('form-tarefa').addEventListener('submit', async (e) => {
     document.getElementById('titulo').value = '';
     setTimeout(carregar, 800);
   } catch (err) { erro.textContent = err.message; }
+});
+document.getElementById('form-central-entrada').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const canal = document.getElementById('central-canal').value;
+  const corpo = { identificador: document.getElementById('central-identificador').value,
+                  texto: document.getElementById('central-texto').value };
+  try {
+    const r = await api(`/central/webhook/${canal}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+    document.getElementById('central-decisao').textContent =
+      `Conversa #${r.conversa.id} — decisão da Central: ${r.decisao.acao}${r.decisao.motivo ? ` (${r.decisao.motivo})` : ''}.`;
+    document.getElementById('central-texto').value = '';
+    setTimeout(carregar, 500);
+  } catch (err) { document.getElementById('central-decisao').textContent = 'Erro: ' + err.message; }
 });
 carregar();
 setInterval(carregar, 5000);
