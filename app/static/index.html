@@ -77,6 +77,18 @@
   </section>
 
   <section>
+    <h2>SDR — Funil de vendas <button class="sec" onclick="carregar()">↻ Atualizar</button></h2>
+    <div id="sdr-metricas" class="muted">Carregando métricas do SDR…</div>
+    <h3 style="margin:14px 0 8px;font-size:15px">Leads</h3>
+    <table><thead><tr><th>#</th><th>Nome / Empresa</th><th>Estágio</th><th>Pontuação</th><th>Próxima ação</th></tr></thead>
+    <tbody id="tabela-sdr-leads"></tbody></table>
+    <h3 style="margin:14px 0 8px;font-size:15px">Fila de aprovação — nada é enviado sem aprovação humana</h3>
+    <table><thead><tr><th>#</th><th>Mensagem</th><th>Tipo</th><th>Prévia</th><th>Estado</th><th>Ações</th></tr></thead>
+    <tbody id="tabela-sdr-aprovacoes"></tbody></table>
+    <p class="muted">Envio no MVP é simulado: sem credencial (SMTP_HOST/SMTP_USER ou SDR_PROVEDOR_TOKEN no .env), o envio é recusado. Leads sem consentimento, em opt-out ou na lista de bloqueio nunca recebem mensagem.</p>
+  </section>
+
+  <section>
     <h2>Logs</h2>
     <table><thead><tr><th>Quando</th><th>Tarefa</th><th>Nível</th><th>Mensagem</th></tr></thead>
     <tbody id="tabela-logs"></tbody></table>
@@ -116,6 +128,42 @@ async function carregar() {
   const logs = await api('/logs');
   document.getElementById('tabela-logs').innerHTML = logs.slice(0, 30).map(l => `<tr>
     <td>${l.criado_em}</td><td>${l.tarefa_id ?? '—'}</td><td>${l.nivel}</td><td>${l.mensagem}</td></tr>`).join('');
+  await carregarSDR();
+}
+async function carregarSDR() {
+  try {
+    const metricas = await api('/sdr/metricas');
+    const funil = metricas.funil;
+    document.getElementById('sdr-metricas').innerHTML =
+      `<b>${funil.total_leads}</b> lead(s) · qualificação ${(funil.taxa_qualificacao * 100).toFixed(0)}% · ` +
+      `conversão ${(funil.taxa_conversao_ganho * 100).toFixed(0)}% · ` +
+      Object.entries(funil.por_estagio).map(([e, n]) => `${e}: ${n}`).join(' · ') +
+      ` · mensagens: ${metricas.total_mensagens} · aprovações pendentes: ${metricas.aprovacoes_por_estado.em_revisao || 0}`;
+    const leads = await api('/sdr/leads');
+    document.getElementById('tabela-sdr-leads').innerHTML = leads.map(l => `<tr>
+      <td>${l.id}</td><td><b>${l.nome}</b><br><span class="muted">${l.empresa} · ${l.setor || '—'}</span></td>
+      <td>${estadoHtml(l.estagio)}</td><td>${l.pontuacao ?? '—'}</td>
+      <td>${l.proxima_acao || '—'}${l.proxima_acao_data ? ` (${l.proxima_acao_data})` : ''}</td></tr>`).join('')
+      || '<tr><td colspan="5">Nenhum lead ainda.</td></tr>';
+    const aprovacoes = await api('/sdr/aprovacoes');
+    document.getElementById('tabela-sdr-aprovacoes').innerHTML = aprovacoes.map(a => {
+      const m = a.mensagem || {};
+      return `<tr>
+      <td>${a.id}</td><td>#${a.mensagem_id}</td><td>${m.tipo || '—'}</td>
+      <td class="mono">${((m.assunto ? m.assunto + ' — ' : '') + (m.corpo || '')).slice(0, 120)}</td>
+      <td>${estadoHtml(a.estado)}</td>
+      <td>${a.estado === 'em_revisao' || a.estado === 'reagendado'
+        ? `<button onclick="decidirAprovacao(${a.id}, 'aprovar')">Aprovar</button>
+           <button class="sec" onclick="decidirAprovacao(${a.id}, 'descartar')">Descartar</button>`
+        : '—'}</td></tr>`; }).join('')
+      || '<tr><td colspan="6">Nenhuma mensagem aguardando aprovação.</td></tr>';
+  } catch (err) {
+    document.getElementById('sdr-metricas').textContent = 'SDR indisponível: ' + err.message;
+  }
+}
+async function decidirAprovacao(id, acao) {
+  await api(`/sdr/aprovacoes/${id}/${acao}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  carregar();
 }
 async function verBot(nome) {
   const d = await api(`/bots/${nome}`);

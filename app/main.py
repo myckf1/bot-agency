@@ -14,9 +14,13 @@ Endpoints:
 - GET  /tasks/{id}      -> detalhe da tarefa
 - POST /tasks/{id}/repetir | /cancelar
 - GET  /logs            -> logs de execução (?tarefa_id=)
+- SDR (prefixo /sdr): ICPs, leads, pontuação, copy, campanhas,
+  aprovações, envio (simulado no MVP), bloqueios, métricas e CSV.
 
 Nada aqui exige credencial: os bots usam só dados locais e páginas
 públicas. O bot de redes sociais nunca publica sem aprovação humana.
+O SDR nunca envia sem aprovação humana explícita (e o envio é
+simulado enquanto não houver credencial configurada).
 """
 
 import os
@@ -28,16 +32,20 @@ from pydantic import BaseModel, Field
 
 from app import registry, store
 from app.orchestrator import Orquestrador
+from app.sdr import store as sdr_store
+from app.sdr.router import router as sdr_router
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     store.init_db()
+    sdr_store.init_sdr_db()
     registry.sincronizar_bots()
     yield
 
 
-app = FastAPI(title="Bot Agency", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="Bot Agency", version="1.1.0", lifespan=lifespan)
+app.include_router(sdr_router)
 orquestrador = Orquestrador()
 
 
@@ -66,7 +74,7 @@ def dashboard():
 
 @app.get("/api/saude")
 def saude():
-    return {"status": "ok", "servico": "bot-agency", "versao": "1.0.0"}
+    return {"status": "ok", "servico": "bot-agency", "versao": "1.1.0"}
 
 
 # ---------------------------------------------------------------- bots

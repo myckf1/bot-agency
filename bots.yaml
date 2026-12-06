@@ -62,3 +62,10 @@ bots:
     capacidades: [prospeccao, clientes, outreach, marcas, parcerias]
     skills: [customer_outreach]
     ativo: true
+  - nome: sdr
+    descricao: Pipeline de vendas — ICP, scoring, copy, CRM, campanhas e aprovação humana (envio simulado no MVP).
+    papel: Prospecção e vendas (SDR)
+    prioridade: 8
+    capacidades: [prospeccao, icp, qualificacao, copywriting, crm, campanhas]
+    skills: []
+    ativo: true

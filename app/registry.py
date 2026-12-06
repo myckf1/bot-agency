@@ -18,6 +18,7 @@ from app.bots.dados import DadosBot
 from app.bots.marketplace import MarketplaceBot
 from app.bots.pesquisa import PesquisaBot
 from app.bots.redes_sociais import RedesSociaisBot
+from app.bots.sdr import SDRBot
 from app import store
 
 # Nome (slug) -> classe do bot. Um bot novo entra aqui e no bots.yaml.
@@ -30,6 +31,7 @@ CLASSES_DISPONIVEIS = {
     "dados": DadosBot,
     "automacao": AutomacaoBot,
     "caca_clientes": CacaClientesBot,
+    "sdr": SDRBot,
 }
 
 CAMINHO_YAML_PADRAO = os.path.join(os.path.dirname(os.path.dirname(__file__)), "bots.yaml")

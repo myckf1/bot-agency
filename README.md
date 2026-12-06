@@ -21,6 +21,7 @@ segredo vai para variáveis de ambiente (`.env`).
 | `dados` | Dados e relatórios | 6 | dados, csv, json, estatisticas, listas | remember_products, social_content_performance | Resume CSV/JSON: contagens, médias, mín/máx/soma e valores mais frequentes |
 | `automacao` | Monitoramento e automação | 5 | automacao, monitoramento, preco | — (nenhuma) | Verifica se um site respondeu e se mudou (hash); procura preços em R$ na página |
 | `caca_clientes` | Prospecção de clientes | 8 | prospeccao, clientes, outreach, marcas, parcerias | customer_outreach | Prospecta marcas para parcerias de UGC e freela: sugere segmentos, prepara o rascunho da abordagem e monta a estrutura do mídia kit. **Nunca envia sozinho** — o Myck aprova cada abordagem antes do envio |
+| `sdr` | Prospecção e vendas (SDR) | 8 | prospeccao, icp, qualificacao, copywriting, crm, campanhas | — (usa o playbook customer_outreach como referência) | Pipeline completo de vendas: ICP, scoring, copy, CRM, campanhas e aprovação humana. **Nunca envia sozinho** — o envio é simulado no MVP |
 
 Cada bot tem **papel, prioridade, status (ativo/inativo), skills, resultados e
 histórico de execuções** — visíveis em `GET /bots`, em
@@ -72,6 +73,63 @@ Ações (campo `acao` na entrada):
 
 Limite honesto: fechar cliente exige o Myck (gravar, negociar, receber).
 Nenhum bot assina contrato ou negocia preço sozinho.
+
+### O bot novo: `sdr` (SDR — prospecção e vendas)
+
+É o pipeline completo de vendas. Papéis distintos, sem sobreposição:
+- **Caça-Clientes** = prospecção inicial (achar a marca, preparar a abordagem).
+- **SDR** = o resto do funil (ICP, scoring, copy, CRM, campanhas, aprovação).
+
+O SDR vive no pacote `app/sdr/` e na API com prefixo `/sdr`:
+
+| Área | O que faz |
+| --- | --- |
+| ICP | Perfil do cliente ideal: setor, região, porte, dor e critérios |
+| Prospecção | Provedores plugáveis: CSV (importação manual) e demo (empresas fictícias com domínios `.invalid`, nunca contatáveis). Sem scraping, sem login de terceiros, sem dado sensível |
+| Qualificação | Score 0–100 (encaixe 50, urgência 30, possibilidade 20 — pesos configuráveis). Cada informação é marcada como certa, incerta ou ausente — dado ausente nunca é inventado |
+| Copywriting | E-mail, LinkedIn, proposta e follow-up em pt-BR, com variação anti-repetição. Dado ausente vira `[DADO AUSENTE]` no texto — nunca inventa fato, resultado ou contato |
+| CRM | Funil novo → contatado → qualificado → proposta → negociacao → ganho/perdido, próxima ação com data, histórico por lead e exportação CSV |
+| Campanhas | Passos de cadência (tipo + dia) e limite diário de envio |
+| Aprovação humana | Todo rascunho nasce `em_revisao`. O humano aprova, edita, descarta ou reagenda — com prévia da mensagem no dashboard |
+| Compliance | LGPD: cadastro exige `origem_dados` + consentimento; opt-out e lista de bloqueio barram qualquer mensagem; limite diário aplicado em código; cada decisão de envio/não-envio fica registrada |
+
+**Envio (simulado no MVP):** `POST /sdr/mensagens/{id}/enviar` só registra
+um envio simulado — e só depois de aprovado, com lead contatável, dentro
+do limite e com credencial configurada (`SMTP_HOST`/`SMTP_USER` ou
+`SDR_PROVEDOR_TOKEN` no `.env`). Sem credencial, o envio é recusado com
+erro claro. O envio real (SMTP/provedor) fica para depois do MVP.
+
+Fluxo de exemplo:
+
+```bash
+# 1. Cadastrar o ICP
+curl -X POST localhost:8000/sdr/icps -H 'Content-Type: application/json' -d \
+  '{"nome": "Suplementos PE", "setor": "suplementos", "regiao": "Recife-PE", "porte": "pequena", "dor": "Vender mais"}'
+
+# 2. Cadastrar um lead (origem + consentimento são obrigatórios — LGPD)
+curl -X POST localhost:8000/sdr/leads -H 'Content-Type: application/json' -d \
+  '{"nome": "Maria Silva", "empresa": "Suplementos Boa Forma", "setor": "suplementos", "regiao": "Recife-PE", "porte": "pequena", "dor": "Precisamos vender mais e com urgência.", "email": "maria@boaforma.com.br", "cargo": "Gerente de marketing", "origem_dados": "indicacao", "consentimento": true}'
+
+# 3. Pontuar (id do lead = 1, id do ICP = 1)
+curl -X POST localhost:8000/sdr/leads/1/pontuar -H 'Content-Type: application/json' -d '{"icp_id": 1}'
+
+# 4. Gerar o copy (vira rascunho em revisão)
+curl -X POST localhost:8000/sdr/copy/gerar -H 'Content-Type: application/json' -d \
+  '{"lead_id": 1, "tipo": "email", "variacao": 0}'
+
+# 5. Aprovar (id da aprovação = 1) e enviar (simulado no MVP)
+curl -X POST localhost:8000/sdr/aprovacoes/1/aprovar -H 'Content-Type: application/json' -d '{"revisado_por": "Myck"}'
+curl -X POST localhost:8000/sdr/mensagens/1/enviar
+
+# 6. Métricas e CSV
+curl localhost:8000/sdr/metricas
+curl localhost:8000/sdr/leads/export.csv
+```
+
+Referências de conceito (nada copiado por inteiro): `open-ai-sales-agent`
+(sub-agentes por ICP, verificação de e-mail, outreach só com aprovação),
+`marketingskills` (playbooks de cold-email e copywriting) e `SalesShortcut`
+(serviços separados de lead finder, lead manager e SDR).
 
 ## Como o gerente escolhe o bot (roteamento)
 
@@ -340,9 +398,12 @@ bot-agency/
 │   ├── bots/            # Bots especializados (mesma interface BotBase)
 │   │   ├── atendimento.py / redes_sociais.py / marketplace.py
 │   │   ├── afiliados.py / pesquisa.py / dados.py / automacao.py
-│   │   └── caca_clientes.py
+│   │   ├── caca_clientes.py / sdr.py
 │   │   ├── http.py      # Cliente HTTP (proxy + TLS do ambiente)
 │   │   └── data/faq.json + campanhas_exemplo.json
+│   ├── sdr/             # Pacote SDR: models, store, scoring, copygen,
+│   │   │                # prospeccao, crm, compliance, envio (stub), router
+│   │   └── __init__.py
 │   └── static/index.html  # Dashboard (HTML + JS, sem build)
 ├── bots.yaml            # Bots iniciais: papel, prioridade, capacidades
 ├── config.example.yaml  # Exemplo de configuração (sem credenciais)
@@ -373,3 +434,6 @@ de copyright.
 - Nenhum dado real de nenhuma pessoa — os exemplos usam dados fictícios.
 - Logs sem conteúdo sensível.
 - O bot de redes sociais **nunca publica sem aprovação humana explícita**.
+- O SDR **nunca envia sem aprovação humana explícita** e sem credencial
+  configurada; lead sem consentimento, em opt-out ou na lista de bloqueio
+  nunca recebe mensagem (LGPD).
