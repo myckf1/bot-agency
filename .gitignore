@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Ambiente e dados locais (nunca commitar)
+.env
+*.db
+data/*.db
+
+# Testes
+.pytest_cache/
+.coverage

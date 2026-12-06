@@ -1,0 +1,49 @@
+# Bot Agency — exemplo de configuração (config.example.yaml)
+# Copie para config.yaml e ajuste. NÃO coloque senhas, tokens ou chaves aqui:
+# credenciais vão para variáveis de ambiente (ver .env.example).
+
+# Servidor da API e do dashboard
+servidor:
+  host: "127.0.0.1"
+  porta: 8000
+  # Para expor na rede local, use host "0.0.0.0" (só em rede confiável)
+
+# Banco de dados (SQLite local)
+banco:
+  caminho: "data/bot-agency.db"
+
+# Orquestrador (gerente)
+orquestrador:
+  max_tentativas: 3          # quantas vezes uma tarefa pode ser repetida
+  timeout_bot_segundos: 60   # tempo máximo de execução de um bot
+
+# Logs
+logs:
+  nivel: "INFO"              # DEBUG, INFO, WARNING, ERROR
+  manter_dias: 30
+
+# Bots iniciais (os mesmos do bots.yaml; aqui só como exemplo de config)
+bots:
+  - nome: atendimento
+    ativo: true
+  - nome: redes_sociais
+    ativo: true
+  - nome: marketplace
+    ativo: true
+  - nome: afiliados
+    ativo: true
+  - nome: pesquisa
+    ativo: true
+  - nome: dados
+    ativo: true
+  - nome: automacao
+    ativo: true
+
+# Integrações externas (só exemplos — nada é chamado sem adaptador configurado)
+# Cada integração precisa de um adaptador em app/adapters/. Sem adaptador,
+# os bots usam dados de exemplo locais.
+integracoes:
+  marketplace:
+    adaptador: "exemplo"     # troque por "shopee", "mercado_livre", etc. quando existir
+  afiliados:
+    adaptador: "exemplo"

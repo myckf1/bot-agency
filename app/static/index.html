@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bot Agency — Painel do Gerente</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, sans-serif; margin: 0; background: #0f0f1a; color: #eee; }
+  header { background: #1b1b2e; padding: 16px 24px; border-bottom: 2px solid #7c3aed; }
+  header h1 { margin: 0; font-size: 22px; }
+  header p { margin: 4px 0 0; color: #aaa; font-size: 14px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px; }
+  section { background: #1b1b2e; border-radius: 10px; padding: 16px; margin-bottom: 20px; }
+  h2 { margin: 0 0 12px; font-size: 18px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid #333; vertical-align: top; }
+  th { color: #bbb; }
+  .estado { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 12px; }
+  .pendente { background: #555; }
+  .em_execução { background: #b45309; }
+  .concluída { background: #15803d; }
+  .falhou { background: #b91c1c; }
+  .cancelada { background: #444; }
+  .ativo { color: #4ade80; } .inativo { color: #f87171; }
+  form { display: flex; flex-wrap: wrap; gap: 8px; }
+  input, select, textarea { background: #0f0f1a; color: #eee; border: 1px solid #444; border-radius: 6px; padding: 8px; }
+  input, select { flex: 1 1 180px; }
+  textarea { flex: 1 1 100%; min-height: 60px; font-family: monospace; }
+  button { background: #7c3aed; color: #fff; border: 0; border-radius: 6px; padding: 8px 14px; cursor: pointer; }
+  button.sec { background: #333; }
+  button.danger { background: #b91c1c; }
+  button:disabled { opacity: .5; cursor: default; }
+  .mono { font-family: monospace; font-size: 12px; word-break: break-all; }
+  #erro { color: #f87171; margin-top: 8px; }
+  .muted { color: #999; font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🤖 Bot Agency — Painel do Gerente</h1>
+  <p>O gerente recebe tarefas, distribui entre os bots, acompanha a fila e os logs.</p>
+</header>
+<main>
+  <section>
+    <h2>Nova tarefa</h2>
+    <form id="form-tarefa">
+      <input id="titulo" placeholder="Título da tarefa" required>
+      <select id="capacidade">
+        <option value="atendimento">atendimento</option>
+        <option value="faq">faq</option>
+        <option value="redes_sociais">redes_sociais</option>
+        <option value="pesquisa">pesquisa</option>
+        <option value="dados">dados</option>
+        <option value="automacao">automacao</option>
+        <option value="monitoramento">monitoramento</option>
+        <option value="preco">preco</option>
+      </select>
+      <textarea id="entrada" placeholder='Entrada em JSON — ex.: {"mensagem": "Qual o prazo de entrega?"}'>{"mensagem": "Qual o prazo de entrega?"}</textarea>
+      <button type="submit">Enviar para a fila</button>
+    </form>
+    <div id="erro"></div>
+    <p class="muted">Exemplos de entrada: atendimento → {"mensagem": "..."} · redes_sociais → {"tema": "...", "plataforma": "instagram"} · pesquisa → {"termo": "..."} · dados → {"formato": "csv", "conteudo": "..."} · automacao → {"url": "https://example.com", "tipo": "verificar_site"}</p>
+  </section>
+
+  <section>
+    <h2>Bots <button class="sec" onclick="carregar()">↻ Atualizar</button></h2>
+    <table><thead><tr><th>Bot</th><th>Papel</th><th>Prioridade</th><th>Capacidades</th><th>Estado</th><th>Execuções</th><th>Ações</th></tr></thead>
+    <tbody id="tabela-bots"></tbody></table>
+    <div id="detalhe-bot" style="margin-top:12px"></div>
+  </section>
+
+  <section>
+    <h2>Fila de tarefas</h2>
+    <table><thead><tr><th>#</th><th>Título</th><th>Capacidade</th><th>Bot</th><th>Estado</th><th>Resultado / erro</th><th>Ações</th></tr></thead>
+    <tbody id="tabela-tarefas"></tbody></table>
+  </section>
+
+  <section>
+    <h2>Logs</h2>
+    <table><thead><tr><th>Quando</th><th>Tarefa</th><th>Nível</th><th>Mensagem</th></tr></thead>
+    <tbody id="tabela-logs"></tbody></table>
+  </section>
+</main>
+<script>
+async function api(caminho, opcoes) {
+  const r = await fetch(caminho, opcoes);
+  if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.detail || r.statusText); }
+  return r.json();
+}
+function estadoHtml(e) { return `<span class="estado ${e}">${e}</span>`; }
+async function carregar() {
+  const bots = await api('/bots');
+  const tarefasTodas = await api('/tasks');
+  document.getElementById('tabela-bots').innerHTML = bots.map(b => {
+    const execs = tarefasTodas.filter(t => t.bot_id === b.nome);
+    const ok = execs.filter(t => t.estado === 'concluída').length;
+    return `<tr>
+    <td><b><a href="#" onclick="verBot('${b.nome}'); return false;" style="color:#c4b5fd">${b.nome}</a></b><br><span class="muted">${b.descricao}</span></td>
+    <td>${b.papel || '—'}</td><td>${b.prioridade}</td><td>${b.capacidades.join(', ')}</td>
+    <td class="${b.ativo ? 'ativo' : 'inativo'}">${b.ativo ? 'ativo' : 'inativo'}</td>
+    <td>${ok}/${execs.length}</td>
+    <td>
+      <button class="sec" onclick="mudarBot('${b.nome}', ${!b.ativo})">${b.ativo ? 'Desativar' : 'Ativar'}</button>
+      <button class="danger" onclick="removerBot('${b.nome}')">Remover</button>
+    </td></tr>`; }).join('');
+  const tarefas = tarefasTodas;
+  document.getElementById('tabela-tarefas').innerHTML = tarefas.map(t => `<tr>
+    <td>${t.id}</td><td>${t.titulo}</td><td>${t.capacidade}</td><td>${t.bot_id || '—'}</td>
+    <td>${estadoHtml(t.estado)}</td>
+    <td class="mono">${t.resultado ? (t.resultado.resumo || '') : (t.erro || '')}</td>
+    <td>
+      ${t.estado === 'falhou' || t.estado === 'cancelada' ? `<button class="sec" onclick="repetir(${t.id})">Repetir</button>` : ''}
+      ${t.estado === 'pendente' || t.estado === 'em_execução' ? `<button class="danger" onclick="cancelar(${t.id})">Cancelar</button>` : ''}
+    </td></tr>`).join('');
+  const logs = await api('/logs');
+  document.getElementById('tabela-logs').innerHTML = logs.slice(0, 30).map(l => `<tr>
+    <td>${l.criado_em}</td><td>${l.tarefa_id ?? '—'}</td><td>${l.nivel}</td><td>${l.mensagem}</td></tr>`).join('');
+}
+async function verBot(nome) {
+  const d = await api(`/bots/${nome}`);
+  const linhas = d.historico.map(h => `<tr><td>#${h.tarefa_id}</td><td>${h.titulo}</td><td>${estadoHtml(h.estado)}</td><td class="mono">${h.resultado || ''}</td><td>${h.atualizado_em}</td></tr>`).join('');
+  document.getElementById('detalhe-bot').innerHTML = `<h3>Bot ${d.nome} — ${d.papel || ''}</h3>
+    <p class="muted">${d.descricao} · prioridade ${d.prioridade} · ${d.ativo ? 'ativo' : 'inativo'} · execuções: ${d.resultados.total_execucoes} (${d.resultados.concluidas} concluídas, ${d.resultados.falhadas} falhadas, ${d.resultados.pendentes} pendentes)</p>
+    <table><thead><tr><th>#</th><th>Tarefa</th><th>Estado</th><th>Resultado</th><th>Quando</th></tr></thead><tbody>${linhas || '<tr><td colspan="5">Sem execuções ainda.</td></tr>'}</tbody></table>`;
+}
+async function mudarBot(nome, ativar) {
+  await api(`/bots/${nome}/${ativar ? 'ativar' : 'desativar'}`, { method: 'POST' });
+  carregar();
+}
+async function removerBot(nome) {
+  if (!confirm(`Remover o bot ${nome}?`)) return;
+  await api(`/bots/${nome}`, { method: 'DELETE' });
+  carregar();
+}
+async function repetir(id) { await api(`/tasks/${id}/repetir`, { method: 'POST' }); setTimeout(carregar, 500); }
+async function cancelar(id) { await api(`/tasks/${id}/cancelar`, { method: 'POST' }); carregar(); }
+document.getElementById('form-tarefa').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const erro = document.getElementById('erro');
+  erro.textContent = '';
+  let entrada = {};
+  try { entrada = JSON.parse(document.getElementById('entrada').value || '{}'); }
+  catch { erro.textContent = 'Entrada JSON inválida.'; return; }
+  try {
+    await api('/tasks', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ titulo: document.getElementById('titulo').value,
+        capacidade: document.getElementById('capacidade').value, entrada }) });
+    document.getElementById('titulo').value = '';
+    setTimeout(carregar, 800);
+  } catch (err) { erro.textContent = err.message; }
+});
+carregar();
+setInterval(carregar, 5000);
+</script>
+</body>
+</html>

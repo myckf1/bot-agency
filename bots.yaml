@@ -1,0 +1,46 @@
+# Bot Agency — bots iniciais (o gerente só distribui para bots ativos)
+# papel: o papel do bot na agência. prioridade: 1 (baixa) a 10 (alta);
+# em empate de pontuação no roteamento, vence a maior prioridade.
+bots:
+  - nome: atendimento
+    descricao: Responde perguntas frequentes e faz triagem de mensagens.
+    papel: Suporte e triagem
+    prioridade: 8
+    capacidades: [atendimento, faq, triagem]
+    ativo: true
+  - nome: redes_sociais
+    descricao: Prepara posts, monta calendário e mede resultados (nunca publica sozinho).
+    papel: Conteúdo e redes sociais
+    prioridade: 7
+    capacidades: [redes_sociais, posts, legendas, calendario, metricas]
+    ativo: true
+  - nome: marketplace
+    descricao: Consulta produtos, preços, estoque e registra pedidos (dados de exemplo locais).
+    papel: Catálogo e pedidos
+    prioridade: 7
+    capacidades: [marketplace, produtos, precos, estoque, pedidos]
+    ativo: true
+  - nome: afiliados
+    descricao: Gera links, acompanha campanhas e relata comissões (dados de exemplo locais).
+    papel: Afiliados e comissões
+    prioridade: 7
+    capacidades: [afiliados, links, campanhas, comissoes, relatorios]
+    ativo: true
+  - nome: pesquisa
+    descricao: Pesquisa na web e resume achados com fontes.
+    papel: Pesquisa e inteligência
+    prioridade: 6
+    capacidades: [pesquisa, web, resumo]
+    ativo: true
+  - nome: dados
+    descricao: Resume CSV e JSON com estatísticas.
+    papel: Dados e relatórios
+    prioridade: 6
+    capacidades: [dados, csv, json, estatisticas]
+    ativo: true
+  - nome: automacao
+    descricao: Verifica sites e preços em páginas públicas.
+    papel: Monitoramento e automação
+    prioridade: 5
+    capacidades: [automacao, monitoramento, preco]
+    ativo: true

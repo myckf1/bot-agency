@@ -1,0 +1,200 @@
+"""Bot Agency — API REST + dashboard web.
+
+Endpoints:
+- GET  /                -> dashboard (HTML)
+- GET  /api/saude       -> saúde da API
+- GET  /bots            -> lista de bots (papel, prioridade, status)
+- GET  /bots/{nome}     -> detalhe do bot: resultados e histórico de execuções
+- POST /bots            -> cadastra bot de uma classe conhecida
+- DELETE /bots/{nome}   -> remove um bot
+- POST /bots/{nome}/ativar | /desativar
+- GET  /pedidos         -> pedidos registrados pelo bot marketplace
+- POST /tasks           -> cria tarefa na fila (processa em background)
+- GET  /tasks           -> lista tarefas (filtro ?estado=)
+- GET  /tasks/{id}      -> detalhe da tarefa
+- POST /tasks/{id}/repetir | /cancelar
+- GET  /logs            -> logs de execução (?tarefa_id=)
+
+Nada aqui exige credencial: os bots usam só dados locais e páginas
+públicas. O bot de redes sociais nunca publica sem aprovação humana.
+"""
+
+import os
+from contextlib import asynccontextmanager
+
+from fastapi import BackgroundTasks, FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
+
+from app import registry, store
+from app.orchestrator import Orquestrador
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    store.init_db()
+    registry.sincronizar_bots()
+    yield
+
+
+app = FastAPI(title="Bot Agency", version="1.0.0", lifespan=lifespan)
+orquestrador = Orquestrador()
+
+
+class NovaTarefa(BaseModel):
+    titulo: str = Field(..., min_length=1)
+    capacidade: str = Field(..., min_length=1)
+    descricao: str = ""
+    entrada: dict = {}
+
+
+class NovoBot(BaseModel):
+    nome: str = Field(..., min_length=1)
+    descricao: str = ""
+    capacidades: list[str] = []
+    ativo: bool = True
+    papel: str = ""
+    prioridade: int = 5
+
+
+@app.get("/", include_in_schema=False)
+def dashboard():
+    caminho = os.path.join(os.path.dirname(__file__), "static", "index.html")
+    return FileResponse(caminho, media_type="text/html")
+
+
+@app.get("/api/saude")
+def saude():
+    return {"status": "ok", "servico": "bot-agency", "versao": "1.0.0"}
+
+
+# ---------------------------------------------------------------- bots
+
+@app.get("/bots")
+def listar_bots():
+    return store.listar_bots()
+
+
+@app.get("/bots/{nome}")
+def detalhe_bot(nome: str):
+    """Bot com papel, prioridade, status, resultados e histórico."""
+    bot = store.buscar_bot(nome)
+    if bot is None:
+        raise HTTPException(status_code=404, detail=f"Bot '{nome}' não encontrado")
+    tarefas = [t for t in store.listar_tarefas(limite=1000) if t.get("bot_id") == nome]
+    concluidas = [t for t in tarefas if t["estado"] == "concluída"]
+    falhadas = [t for t in tarefas if t["estado"] == "falhou"]
+    ultimos_resultados = [
+        {"tarefa_id": t["id"], "titulo": t["titulo"], "estado": t["estado"],
+         "resultado": (t.get("resultado") or {}).get("resumo") if t.get("resultado") else None,
+         "atualizado_em": t["atualizado_em"]}
+        for t in tarefas[:10]
+    ]
+    return {
+        **bot,
+        "resultados": {
+            "total_execucoes": len(tarefas),
+            "concluidas": len(concluidas),
+            "falhadas": len(falhadas),
+            "pendentes": len([t for t in tarefas if t["estado"] in ("pendente", "em_execução")]),
+        },
+        "historico": ultimos_resultados,
+    }
+
+
+@app.get("/pedidos")
+def listar_pedidos():
+    return store.listar_pedidos()
+
+
+@app.post("/bots", status_code=201)
+def cadastrar_bot(bot: NovoBot):
+    if bot.nome not in registry.CLASSES_DISPONIVEIS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Classe de bot desconhecida: '{bot.nome}'. "
+            f"Classes disponíveis: {sorted(registry.CLASSES_DISPONIVEIS)}",
+        )
+    if store.buscar_bot(bot.nome):
+        raise HTTPException(status_code=409, detail=f"Bot '{bot.nome}' já existe")
+    criado = store.salvar_bot(
+        bot.nome, bot.descricao, bot.capacidades, bot.ativo, bot.papel, bot.prioridade
+    )
+    store.registrar_log(None, "info", f"Bot '{bot.nome}' cadastrado")
+    return criado
+
+
+@app.delete("/bots/{nome}")
+def remover_bot(nome: str):
+    if not store.remover_bot(nome):
+        raise HTTPException(status_code=404, detail=f"Bot '{nome}' não encontrado")
+    store.registrar_log(None, "info", f"Bot '{nome}' removido")
+    return {"removido": nome}
+
+
+@app.post("/bots/{nome}/ativar")
+def ativar_bot(nome: str):
+    bot = store.definir_bot_ativo(nome, True)
+    if bot is None:
+        raise HTTPException(status_code=404, detail=f"Bot '{nome}' não encontrado")
+    return bot
+
+
+@app.post("/bots/{nome}/desativar")
+def desativar_bot(nome: str):
+    bot = store.definir_bot_ativo(nome, False)
+    if bot is None:
+        raise HTTPException(status_code=404, detail=f"Bot '{nome}' não encontrado")
+    return bot
+
+
+# ---------------------------------------------------------------- tarefas
+
+@app.post("/tasks", status_code=201)
+def criar_tarefa(tarefa: NovaTarefa, background: BackgroundTasks):
+    criada = orquestrador.criar_tarefa(
+        titulo=tarefa.titulo,
+        capacidade=tarefa.capacidade,
+        descricao=tarefa.descricao,
+        entrada=tarefa.entrada,
+    )
+    background.add_task(orquestrador.processar_tarefa, criada["id"])
+    return criada
+
+
+@app.get("/tasks")
+def listar_tarefas(estado: str | None = None):
+    return store.listar_tarefas(estado=estado)
+
+
+@app.get("/tasks/{tarefa_id}")
+def detalhe_tarefa(tarefa_id: int):
+    tarefa = store.buscar_tarefa(tarefa_id)
+    if tarefa is None:
+        raise HTTPException(status_code=404, detail=f"Tarefa {tarefa_id} não encontrada")
+    return tarefa
+
+
+@app.post("/tasks/{tarefa_id}/repetir")
+def repetir_tarefa(tarefa_id: int, background: BackgroundTasks):
+    try:
+        tarefa = orquestrador.repetir_tarefa(tarefa_id)
+    except ValueError as erro:
+        raise HTTPException(status_code=400, detail=str(erro))
+    background.add_task(orquestrador.processar_tarefa, tarefa_id)
+    return tarefa
+
+
+@app.post("/tasks/{tarefa_id}/cancelar")
+def cancelar_tarefa(tarefa_id: int):
+    try:
+        return orquestrador.cancelar_tarefa(tarefa_id)
+    except ValueError as erro:
+        raise HTTPException(status_code=400, detail=str(erro))
+
+
+# ---------------------------------------------------------------- logs
+
+@app.get("/logs")
+def listar_logs(tarefa_id: int | None = None):
+    return store.listar_logs(tarefa_id=tarefa_id)
