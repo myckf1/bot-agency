@@ -11,6 +11,9 @@ Ações (campo `acao` na entrada):
 - roteiro: estrutura de roteiro de vídeo curto (gancho, problema,
   demonstração, resultado, CTA) para um produto, seguindo a skill
   affiliate-tiktok-script-writer. É um rascunho: revise antes de gravar.
+- landing: estrutura de landing page (headline, benefícios, prova
+  social, CTA) para um produto, seguindo a skill
+  affiliate-landing-page-creator. É um rascunho: revise antes de publicar.
 - resumo: visão geral (campanhas ativas, cliques, vendas, comissões)
 """
 
@@ -88,6 +91,36 @@ class AfiliadosBot(BotBase):
                     "aviso": "Rascunho gerado a partir da skill affiliate-tiktok-script-writer. Revise o texto e confira o preço ao vivo antes de gravar.",
                 },
             )
+        if acao == "landing":
+            produto = campo_obrigatorio(entrada, "produto")
+            preco = entrada.get("preco", "preço a conferir na página do produto")
+            preco_antigo = entrada.get("preco_antigo", "")
+            bloco_preco = f"De {preco_antigo} por {preco}" if preco_antigo else f"Por {preco}"
+            return self._resultado(
+                f"Rascunho de landing page pronto para '{produto}' (revise antes de publicar).",
+                {
+                    "acao": acao,
+                    "produto": produto,
+                    "estrutura": {
+                        "headline": f"{produto} — oferta por tempo limitado",
+                        "subheadline": "O que muda no dia a dia de quem usa (preencher com o benefício real).",
+                        "preco": bloco_preco,
+                        "beneficios": [
+                            "Benefício 1 (preencher com o dado real do produto)",
+                            "Benefício 2 (preencher com o dado real do produto)",
+                            "Benefício 3 (preencher com o dado real do produto)",
+                        ],
+                        "prova_social": "[DADO AUSENTE] avaliações e vendidos — conferir na página do produto antes de publicar.",
+                        "cta": f"Quero o meu por {preco} — link de afiliado abaixo.",
+                    },
+                    "regras": [
+                        "Preço antigo antes do preço novo",
+                        "Sem promessa inventada: só o que a página do produto confirma",
+                        "Link de afiliado no botão e no final da página",
+                    ],
+                    "aviso": "Rascunho gerado a partir da skill affiliate-landing-page-creator. Revise o texto e confira o preço ao vivo antes de publicar.",
+                },
+            )
         if acao in ("relatorio_comissoes", "resumo"):
             ativas = [c for c in self.campanhas if c["ativa"]]
             totais = {
@@ -114,6 +147,6 @@ class AfiliadosBot(BotBase):
                 {"acao": acao, "totais": totais, "por_campanha": por_campanha, "fonte": "dados de exemplo locais"},
             )
         return self._erro(
-            f"Ação desconhecida: '{acao}'. Use listar_campanhas, gerar_link, relatorio_comissoes, roteiro ou resumo.",
+            f"Ação desconhecida: '{acao}'. Use listar_campanhas, gerar_link, relatorio_comissoes, roteiro, landing ou resumo.",
             {"acao": acao},
         )

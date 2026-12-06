@@ -1,10 +1,23 @@
 # Bot Agency 🤖
 
-Uma agência de bots completa em Python: um **gerente (orquestrador)** recebe
-tarefas, distribui o trabalho entre **bots especializados**, mantém **fila,
-estado e logs** em SQLite, e expõe tudo numa **API REST** e num **dashboard
-web** simples. Dá para **adicionar e remover bots** pela API ou pelo
-`bots.yaml`.
+Uma agência de bots completa em Python: um **gerente (orquestrador)**
+recebe tarefas, **divide cada uma em subtarefas** com dependências e
+prioridades, distribui o trabalho entre **bots especializados**, mantém
+**fila, estado e logs** em SQLite, e expõe tudo numa **API REST** e num
+**dashboard web** simples. Dá para **adicionar e remover bots** pela API
+ou pelo `bots.yaml`.
+
+**Aprovação humana formal:** nada é publicado, vendido ou enviado sem
+um humano aprovar primeiro — os resultados que precisam de aprovação
+pausam a tarefa (`aguardando_aprovacao`) e entram na aba **Aprovações**
+do dashboard (ou em `GET /aprovacoes`), com botões de Aprovar e
+Rejeitar. Aprovar retoma a tarefa; aprovar **não** publica nada.
+
+**LLM opcional:** a agência funciona sem LLM (o caminho determinístico
+não precisa de modelo). Com a chave gratuita do Google Gemini
+(`LLM_PROVEDOR=gemini`, modelo padrão `gemini-3.5-flash-lite`), o
+Gerente ganha sugestões e a camada SDK (`app/agentes/`) fica
+disponível — sempre com guardrails e aprovação humana.
 
 Tudo em pt-BR. Sem dados reais e sem credenciais no código — qualquer
 segredo vai para variáveis de ambiente (`.env`).
@@ -170,6 +183,46 @@ Exemplos de roteamento (todos com `capacidade: "qualquer"`):
 | "Fazer follow-up com cliente" | `atendimento` | follow-up + cliente (4 pontos; `caca_clientes` só tem cliente) |
 | "Verificar se o site da loja mudou" | `automacao` | verificar + site (4 pontos) |
 
+## Gerente v2 — plano, subtarefas e aprovação
+
+Antes de executar, o Gerente **planeja** a tarefa (`app/planejador.py`,
+regras determinísticas, sem LLM): divide em subtarefas numeradas, com
+bot responsável, capacidade, dependências e prioridade. Exemplos:
+
+| Tarefa | Subtarefas |
+| --- | --- |
+| "Preparar campanha de ofertas da semana" | 1. pesquisa → 2. afiliados → 3. redes_sociais → 4. dados |
+| "Preparar post do Poedagar" | 1. redes_sociais (preparar_post) |
+| "Qualificar leads da semana" | 1. sdr (funil) |
+| "Prospectar marcas para parceria UGC" | 1. caca_clientes (prospecção) |
+
+As subtarefas executam em ordem de dependência; o passo de `dados`
+recebe o resumo das subtarefas anteriores como entrada. O detalhe da
+tarefa (`GET /tasks/{id}`) mostra as subtarefas e as **decisões** do
+Gerente (quem escolheu o quê e por quê).
+
+**Fluxo de aprovação:** quando um resultado traz
+`requer_aprovacao_humana: True` (post, pedido, abordagem, copy), o
+Gerente cria um registro em `aprovacoes` e:
+
+- se ainda há subtarefas depois do passo, a tarefa **pausa** em
+  `aguardando_aprovacao` até o humano decidir;
+- se era o último passo, a tarefa conclui e a aprovação fica pendente
+  para o humano decidir depois (o rascunho não é publicado).
+
+Aprovar (`POST /tasks/{id}/aprovar`) retoma a tarefa; rejeitar
+(`POST /tasks/{id}/rejeitar`) cancela. A aba **Aprovações** do
+dashboard lista tudo com os dois botões. O SDR tem sua própria fila
+(`GET /sdr/aprovacoes`) — separada da fila geral (`GET /aprovacoes`).
+
+**LLM opcional (app/llm/):** o provedor é desacoplado por adaptador
+(`local`, `gemini`, `openai`, `litellm`). O padrão é `gemini`
+(`LLM_MODELO=gemini-3.5-flash-lite`); sem chave, use `local` — nada do
+MVP depende de LLM. A camada SDK (`app/agentes/`, OpenAI Agents SDK)
+é opcional e fica atrás de guardrails; retomar uma interrupção do SDK
+(`RunState`) está fora do MVP — aprovação e retomada passam pelo
+fluxo determinístico. Ver `docs/arquitetura.md`.
+
 ## Instalação local
 
 ```bash
@@ -212,8 +265,14 @@ volume `./data`. Para parar: `docker compose down`.
 | `BOT_AGENCY_HOST` | `127.0.0.1` | Host do servidor |
 | `BOT_AGENCY_PORT` | `8000` | Porta do servidor |
 | `LOG_LEVEL` | `INFO` | Nível de log |
+| `LLM_PROVEDOR` | `gemini` | Provedor de modelo: `local`, `gemini`, `openai` ou `litellm` |
+| `LLM_MODELO` | `gemini-3.5-flash-lite` | Modelo usado (nunca use modelos 2.5 — 404 p/ chaves novas) |
+| `GEMINI_API_KEY` | — | Chave gratuita do Google Gemini (plano gratuito: não envie dados sensíveis) |
+| `OPENAI_API_KEY` | — | Chave da OpenAI (só se `LLM_PROVEDOR=openai`) |
+| `LITELLM_API_KEY` | — | Chave do LiteLLM (só se `LLM_PROVEDOR=litellm`) |
 
-Nenhuma chave de API externa é obrigatória. Os bots usam só dados locais
+Nenhuma chave de API externa é obrigatória: com `LLM_PROVEDOR=local`
+a agência roda sem LLM e sem chave. Os bots usam só dados locais
 e páginas públicas.
 
 ## Arquivo de configuração (opcional)
@@ -247,6 +306,24 @@ Pedidos registrados pelo bot marketplace:
 
 ```bash
 curl http://127.0.0.1:8000/pedidos
+```
+
+Fila de aprovação humana (nada é publicado, vendido ou enviado sem
+aprovação):
+
+```bash
+curl http://127.0.0.1:8000/aprovacoes
+curl http://127.0.0.1:8000/aprovacoes?estado=pendente
+```
+
+Aprovar ou rejeitar a aprovação pendente de uma tarefa (retoma ou
+cancela a tarefa):
+
+```bash
+curl -X POST http://127.0.0.1:8000/tasks/1/aprovar \
+  -H 'Content-Type: application/json' -d '{"decidido_por": "Myck"}'
+curl -X POST http://127.0.0.1:8000/tasks/1/rejeitar \
+  -H 'Content-Type: application/json' -d '{"motivo": "copy fora do tom"}'
 ```
 
 Criar uma tarefa (vai para a fila e o gerente distribui):

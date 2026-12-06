@@ -19,6 +19,7 @@
   .estado { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 12px; }
   .pendente { background: #555; }
   .em_execução { background: #b45309; }
+  .aguardando_aprovacao { background: #92400e; }
   .concluída { background: #15803d; }
   .falhou { background: #b91c1c; }
   .cancelada { background: #444; }
@@ -77,6 +78,13 @@
   </section>
 
   <section>
+    <h2>Aprovações — nada é publicado, vendido ou enviado sem aprovação humana</h2>
+    <table><thead><tr><th>#</th><th>Tarefa</th><th>Ferramenta</th><th>Descrição</th><th>Estado</th><th>Ações</th></tr></thead>
+    <tbody id="tabela-aprovacoes"></tbody></table>
+    <p class="muted">Aprovar retoma a tarefa (o rascunho segue para os próximos passos). Aprovar <b>não</b> publica nada: a publicação/envio é sempre feita pelo humano.</p>
+  </section>
+
+  <section>
     <h2>SDR — Funil de vendas <button class="sec" onclick="carregar()">↻ Atualizar</button></h2>
     <div id="sdr-metricas" class="muted">Carregando métricas do SDR…</div>
     <h3 style="margin:14px 0 8px;font-size:15px">Leads</h3>
@@ -125,6 +133,13 @@ async function carregar() {
       ${t.estado === 'falhou' || t.estado === 'cancelada' ? `<button class="sec" onclick="repetir(${t.id})">Repetir</button>` : ''}
       ${t.estado === 'pendente' || t.estado === 'em_execução' ? `<button class="danger" onclick="cancelar(${t.id})">Cancelar</button>` : ''}
     </td></tr>`).join('');
+  const aprovacoes = await api('/aprovacoes');
+  document.getElementById('tabela-aprovacoes').innerHTML = aprovacoes.map(a => `<tr>
+    <td>${a.id}</td><td>${a.tarefa_id}</td><td>${a.ferramenta}</td><td>${a.descricao || '—'}</td>
+    <td>${estadoHtml(a.estado)}</td>
+    <td>
+      ${a.estado === 'pendente' ? `<button class="sec" onclick="aprovarTarefa(${a.tarefa_id})">Aprovar</button> <button class="danger" onclick="rejeitarTarefa(${a.tarefa_id})">Rejeitar</button>` : ''}
+    </td></tr>`).join('') || '<tr><td colspan="6">Nenhuma aprovação ainda.</td></tr>';
   const logs = await api('/logs');
   document.getElementById('tabela-logs').innerHTML = logs.slice(0, 30).map(l => `<tr>
     <td>${l.criado_em}</td><td>${l.tarefa_id ?? '—'}</td><td>${l.nivel}</td><td>${l.mensagem}</td></tr>`).join('');
@@ -183,6 +198,8 @@ async function removerBot(nome) {
 }
 async function repetir(id) { await api(`/tasks/${id}/repetir`, { method: 'POST' }); setTimeout(carregar, 500); }
 async function cancelar(id) { await api(`/tasks/${id}/cancelar`, { method: 'POST' }); carregar(); }
+async function aprovarTarefa(id) { await api(`/tasks/${id}/aprovar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); carregar(); }
+async function rejeitarTarefa(id) { if (!confirm('Rejeitar esta aprovação e cancelar a tarefa?')) return; await api(`/tasks/${id}/rejeitar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ motivo: 'rejeitada no dashboard' }) }); carregar(); }
 document.getElementById('form-tarefa').addEventListener('submit', async (e) => {
   e.preventDefault();
   const erro = document.getElementById('erro');

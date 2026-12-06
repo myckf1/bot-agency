@@ -10,6 +10,8 @@ Ações (campo `acao` na entrada):
 - consultar_produto: busca por nome ou id (campo `termo`)
 - verificar_estoque: estoque de um produto (campo `produto_id`)
 - criar_pedido: registra o pedido (campos `produto_id`, `quantidade`)
+- cacar_ofertas: ofertas do catálogo de exemplo ordenadas por desconto
+  (só produtos com preço antigo e estoque; campo `limite`)
 """
 
 import itertools
@@ -55,6 +57,24 @@ class MarketplaceBot(BotBase):
                 f"Estoque de {info['nome']}: {info['estoque']} unidade(s).",
                 {"acao": acao, **info},
             )
+        if acao == "cacar_ofertas":
+            limite = int(entrada.get("limite", 5))
+            ofertas = []
+            for produto in self.adaptador.listar_produtos():
+                antigo = produto.get("preco_antigo")
+                preco = produto.get("preco")
+                if not antigo or not preco or antigo <= preco:
+                    continue
+                if produto.get("estoque", 0) <= 0:
+                    continue
+                desconto = round((antigo - preco) / antigo * 100, 1)
+                ofertas.append({**produto, "desconto_pct": desconto})
+            ofertas.sort(key=lambda p: p["desconto_pct"], reverse=True)
+            ofertas = ofertas[:max(1, limite)]
+            return self._resultado(
+                f"{len(ofertas)} oferta(s) encontrada(s) no catálogo de exemplo.",
+                {"acao": acao, "ofertas": ofertas, "fonte": "dados de exemplo locais"},
+            )
         if acao == "criar_pedido":
             produto_id = campo_obrigatorio(entrada, "produto_id")
             quantidade = int(campo_obrigatorio(entrada, "quantidade"))
@@ -69,6 +89,6 @@ class MarketplaceBot(BotBase):
                 {"acao": acao, "pedido": registrado, "fonte": "dados de exemplo locais"},
             )
         return self._erro(
-            f"Ação desconhecida: '{acao}'. Use listar_produtos, consultar_produto, verificar_estoque ou criar_pedido.",
+            f"Ação desconhecida: '{acao}'. Use listar_produtos, consultar_produto, verificar_estoque, criar_pedido ou cacar_ofertas.",
             {"acao": acao},
         )

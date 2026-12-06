@@ -11,8 +11,10 @@ Endpoints:
 - GET  /pedidos         -> pedidos registrados pelo bot marketplace
 - POST /tasks           -> cria tarefa na fila (processa em background)
 - GET  /tasks           -> lista tarefas (filtro ?estado=)
-- GET  /tasks/{id}      -> detalhe da tarefa
+- GET  /tasks/{id}      -> detalhe da tarefa (com subtarefas e decisões)
 - POST /tasks/{id}/repetir | /cancelar
+- POST /tasks/{id}/aprovar | /rejeitar -> decide a aprovação pendente
+- GET  /aprovacoes      -> fila de aprovação humana (filtro ?estado=)
 - GET  /logs            -> logs de execução (?tarefa_id=)
 - SDR (prefixo /sdr): ICPs, leads, pontuação, copy, campanhas,
   aprovações, envio (simulado no MVP), bloqueios, métricas e CSV.
@@ -44,7 +46,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="Bot Agency", version="1.1.0", lifespan=lifespan)
+app = FastAPI(title="Bot Agency", version="1.2.0", lifespan=lifespan)
 app.include_router(sdr_router)
 orquestrador = Orquestrador()
 
@@ -66,6 +68,11 @@ class NovoBot(BaseModel):
     skills: list[str] = []
 
 
+class DecisaoAprovacao(BaseModel):
+    decidido_por: str = ""
+    motivo: str = ""
+
+
 @app.get("/", include_in_schema=False)
 def dashboard():
     caminho = os.path.join(os.path.dirname(__file__), "static", "index.html")
@@ -74,7 +81,7 @@ def dashboard():
 
 @app.get("/api/saude")
 def saude():
-    return {"status": "ok", "servico": "bot-agency", "versao": "1.1.0"}
+    return {"status": "ok", "servico": "bot-agency", "versao": "1.2.0"}
 
 
 # ---------------------------------------------------------------- bots
@@ -181,7 +188,39 @@ def detalhe_tarefa(tarefa_id: int):
     tarefa = store.buscar_tarefa(tarefa_id)
     if tarefa is None:
         raise HTTPException(status_code=404, detail=f"Tarefa {tarefa_id} não encontrada")
-    return tarefa
+    return {
+        **tarefa,
+        "subtarefas": store.listar_subtarefas(tarefa_id),
+        "decisoes": store.listar_decisoes(tarefa_id),
+    }
+
+
+@app.post("/tasks/{tarefa_id}/aprovar")
+def aprovar_tarefa(tarefa_id: int, dados: DecisaoAprovacao | None = None):
+    """Aprova a aprovação pendente e retoma a tarefa (não publica nada)."""
+    if store.buscar_tarefa(tarefa_id) is None:
+        raise HTTPException(status_code=404, detail=f"Tarefa {tarefa_id} não encontrada")
+    try:
+        return orquestrador.aprovar_tarefa(tarefa_id, (dados or DecisaoAprovacao()).decidido_por)
+    except ValueError as erro:
+        raise HTTPException(status_code=400, detail=str(erro))
+
+
+@app.post("/tasks/{tarefa_id}/rejeitar")
+def rejeitar_tarefa(tarefa_id: int, dados: DecisaoAprovacao | None = None):
+    """Rejeita a aprovação pendente e cancela a tarefa."""
+    if store.buscar_tarefa(tarefa_id) is None:
+        raise HTTPException(status_code=404, detail=f"Tarefa {tarefa_id} não encontrada")
+    dados = dados or DecisaoAprovacao()
+    try:
+        return orquestrador.rejeitar_tarefa(tarefa_id, dados.motivo, dados.decidido_por)
+    except ValueError as erro:
+        raise HTTPException(status_code=400, detail=str(erro))
+
+
+@app.get("/aprovacoes")
+def listar_aprovacoes(estado: str | None = None):
+    return store.listar_aprovacoes(estado=estado)
 
 
 @app.post("/tasks/{tarefa_id}/repetir")

@@ -17,6 +17,14 @@ orquestrador:
   max_tentativas: 3          # quantas vezes uma tarefa pode ser repetida
   timeout_bot_segundos: 60   # tempo máximo de execução de um bot
 
+# Modelo (LLM) — opcional. O caminho determinístico não usa LLM.
+# provedor: local (sem LLM), gemini, openai ou litellm.
+llm:
+  provedor: "gemini"
+  modelo: "gemini-3.5-flash-lite"  # nunca use modelos 2.5 (404 p/ chaves novas)
+  # Chaves só por variável de ambiente (ver .env.example):
+  # GEMINI_API_KEY, OPENAI_API_KEY, LITELLM_API_KEY.
+
 # Logs
 logs:
   nivel: "INFO"              # DEBUG, INFO, WARNING, ERROR
@@ -37,6 +45,10 @@ bots:
   - nome: dados
     ativo: true
   - nome: automacao
+    ativo: true
+  - nome: caca_clientes
+    ativo: true
+  - nome: sdr
     ativo: true
 
 # Integrações externas (só exemplos — nada é chamado sem adaptador configurado)

@@ -78,6 +78,44 @@ def init_db() -> None:
                 estado TEXT NOT NULL DEFAULT 'criado',
                 criado_em TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS subtarefas (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                tarefa_id INTEGER NOT NULL,
+                ordem INTEGER NOT NULL,
+                titulo TEXT NOT NULL,
+                bot_id TEXT,
+                capacidade TEXT NOT NULL,
+                entrada TEXT NOT NULL DEFAULT '{}',
+                depende_de TEXT NOT NULL DEFAULT '[]',
+                prioridade INTEGER NOT NULL DEFAULT 7,
+                estado TEXT NOT NULL DEFAULT 'pendente',
+                resultado TEXT,
+                erro TEXT,
+                criado_em TEXT NOT NULL,
+                atualizado_em TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS decisoes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                tarefa_id INTEGER,
+                subtarefa_id INTEGER,
+                quem TEXT NOT NULL,
+                o_que TEXT NOT NULL,
+                por_que TEXT NOT NULL DEFAULT '',
+                criado_em TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS aprovacoes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                tarefa_id INTEGER NOT NULL,
+                subtarefa_id INTEGER,
+                ferramenta TEXT NOT NULL,
+                descricao TEXT NOT NULL DEFAULT '',
+                payload TEXT NOT NULL DEFAULT '{}',
+                estado TEXT NOT NULL DEFAULT 'pendente',
+                decidido_por TEXT,
+                decidido_em TEXT,
+                criado_em TEXT NOT NULL,
+                expira_em TEXT
+            );
             """
         )
         _migrar(conexao)
@@ -293,3 +331,177 @@ def listar_logs(tarefa_id: int | None = None, limite: int = 200) -> list:
         }
         for linha in linhas
     ]
+
+
+# ---------------------------------------------------------------- subtarefas
+
+def criar_subtarefa(tarefa_id: int, ordem: int, titulo: str, bot_id: str | None,
+                    capacidade: str, entrada: dict, depende_de: list, prioridade: int) -> dict:
+    """Cria uma subtarefa do plano do Gerente (estado inicial: pendente)."""
+    agora = _agora()
+    with _conectar() as conexao:
+        cursor = conexao.execute(
+            "INSERT INTO subtarefas (tarefa_id, ordem, titulo, bot_id, capacidade,"
+            " entrada, depende_de, prioridade, estado, criado_em, atualizado_em)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pendente', ?, ?)",
+            (tarefa_id, ordem, titulo, bot_id, capacidade,
+             json.dumps(entrada or {}, ensure_ascii=False),
+             json.dumps(depende_de or [], ensure_ascii=False),
+             prioridade, agora, agora),
+        )
+        subtarefa_id = cursor.lastrowid
+    return buscar_subtarefa(subtarefa_id)
+
+
+def buscar_subtarefa(subtarefa_id: int):
+    with _conectar() as conexao:
+        linha = conexao.execute("SELECT * FROM subtarefas WHERE id = ?", (subtarefa_id,)).fetchone()
+    return _subtarefa_para_dict(linha) if linha else None
+
+
+def listar_subtarefas(tarefa_id: int) -> list:
+    with _conectar() as conexao:
+        linhas = conexao.execute(
+            "SELECT * FROM subtarefas WHERE tarefa_id = ? ORDER BY ordem", (tarefa_id,)
+        ).fetchall()
+    return [_subtarefa_para_dict(linha) for linha in linhas]
+
+
+def atualizar_subtarefa(subtarefa_id: int, **campos) -> dict | None:
+    permitidos = {"bot_id", "estado", "resultado", "erro"}
+    alteracoes = {k: v for k, v in campos.items() if k in permitidos}
+    if "resultado" in alteracoes and alteracoes["resultado"] is not None:
+        alteracoes["resultado"] = json.dumps(alteracoes["resultado"], ensure_ascii=False)
+    if not alteracoes:
+        return buscar_subtarefa(subtarefa_id)
+    alteracoes["atualizado_em"] = _agora()
+    partes = ", ".join(f"{campo} = ?" for campo in alteracoes)
+    with _conectar() as conexao:
+        conexao.execute(
+            f"UPDATE subtarefas SET {partes} WHERE id = ?",
+            (*alteracoes.values(), subtarefa_id),
+        )
+    return buscar_subtarefa(subtarefa_id)
+
+
+def _subtarefa_para_dict(linha) -> dict:
+    return {
+        "id": linha["id"],
+        "tarefa_id": linha["tarefa_id"],
+        "ordem": linha["ordem"],
+        "titulo": linha["titulo"],
+        "bot_id": linha["bot_id"],
+        "capacidade": linha["capacidade"],
+        "entrada": json.loads(linha["entrada"] or "{}"),
+        "depende_de": json.loads(linha["depende_de"] or "[]"),
+        "prioridade": linha["prioridade"],
+        "estado": linha["estado"],
+        "resultado": json.loads(linha["resultado"]) if linha["resultado"] else None,
+        "erro": linha["erro"],
+        "criado_em": linha["criado_em"],
+        "atualizado_em": linha["atualizado_em"],
+    }
+
+
+# ---------------------------------------------------------------- decisoes
+
+def registrar_decisao(tarefa_id: int | None, quem: str, o_que: str,
+                      por_que: str = "", subtarefa_id: int | None = None) -> dict:
+    """Registra uma decisão do Gerente (quem/o quê/por quê/quando)."""
+    with _conectar() as conexao:
+        cursor = conexao.execute(
+            "INSERT INTO decisoes (tarefa_id, subtarefa_id, quem, o_que, por_que, criado_em)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            (tarefa_id, subtarefa_id, quem, o_que, por_que, _agora()),
+        )
+        decisao_id = cursor.lastrowid
+    with _conectar() as conexao:
+        linha = conexao.execute("SELECT * FROM decisoes WHERE id = ?", (decisao_id,)).fetchone()
+    return dict(linha)
+
+
+def listar_decisoes(tarefa_id: int | None = None, limite: int = 200) -> list:
+    if tarefa_id is not None:
+        sql = "SELECT * FROM decisoes WHERE tarefa_id = ? ORDER BY id LIMIT ?"
+        params = (tarefa_id, limite)
+    else:
+        sql = "SELECT * FROM decisoes ORDER BY id DESC LIMIT ?"
+        params = (limite,)
+    with _conectar() as conexao:
+        linhas = conexao.execute(sql, params).fetchall()
+    return [dict(linha) for linha in linhas]
+
+
+# ---------------------------------------------------------------- aprovacoes
+
+def criar_aprovacao(tarefa_id: int, subtarefa_id: int | None, ferramenta: str,
+                    descricao: str = "", payload: dict | None = None,
+                    expira_em: str | None = None) -> dict:
+    """Cria uma aprovação pendente (nada é executado sem decisão humana)."""
+    with _conectar() as conexao:
+        cursor = conexao.execute(
+            "INSERT INTO aprovacoes (tarefa_id, subtarefa_id, ferramenta, descricao,"
+            " payload, estado, criado_em, expira_em) VALUES (?, ?, ?, ?, ?, 'pendente', ?, ?)",
+            (tarefa_id, subtarefa_id, ferramenta, descricao,
+             json.dumps(payload or {}, ensure_ascii=False), _agora(), expira_em),
+        )
+        aprovacao_id = cursor.lastrowid
+    return buscar_aprovacao(aprovacao_id)
+
+
+def buscar_aprovacao(aprovacao_id: int):
+    with _conectar() as conexao:
+        linha = conexao.execute("SELECT * FROM aprovacoes WHERE id = ?", (aprovacao_id,)).fetchone()
+    return _aprovacao_para_dict(linha) if linha else None
+
+
+def listar_aprovacoes(estado: str | None = None, tarefa_id: int | None = None,
+                      limite: int = 100) -> list:
+    sql = "SELECT * FROM aprovacoes"
+    condicoes, params = [], []
+    if estado:
+        condicoes.append("estado = ?")
+        params.append(estado)
+    if tarefa_id is not None:
+        condicoes.append("tarefa_id = ?")
+        params.append(tarefa_id)
+    if condicoes:
+        sql += " WHERE " + " AND ".join(condicoes)
+    sql += " ORDER BY id DESC LIMIT ?"
+    params.append(limite)
+    with _conectar() as conexao:
+        linhas = conexao.execute(sql, params).fetchall()
+    return [_aprovacao_para_dict(linha) for linha in linhas]
+
+
+def decidir_aprovacao(aprovacao_id: int, novo_estado: str, decidido_por: str = "") -> dict | None:
+    """Marca a aprovação como aprovada ou rejeitada (só se estiver pendente)."""
+    if novo_estado not in ("aprovada", "rejeitada"):
+        raise ValueError(f"Estado de aprovação inválido: '{novo_estado}'")
+    aprovacao = buscar_aprovacao(aprovacao_id)
+    if aprovacao is None:
+        return None
+    if aprovacao["estado"] != "pendente":
+        raise ValueError(f"Aprovação {aprovacao_id} já foi decidida ({aprovacao['estado']})")
+    with _conectar() as conexao:
+        conexao.execute(
+            "UPDATE aprovacoes SET estado = ?, decidido_por = ?, decidido_em = ? WHERE id = ?",
+            (novo_estado, decidido_por, _agora(), aprovacao_id),
+        )
+    return buscar_aprovacao(aprovacao_id)
+
+
+def _aprovacao_para_dict(linha) -> dict:
+    return {
+        "id": linha["id"],
+        "tarefa_id": linha["tarefa_id"],
+        "subtarefa_id": linha["subtarefa_id"],
+        "ferramenta": linha["ferramenta"],
+        "descricao": linha["descricao"],
+        "payload": json.loads(linha["payload"] or "{}"),
+        "estado": linha["estado"],
+        "decidido_por": linha["decidido_por"],
+        "decidido_em": linha["decidido_em"],
+        "criado_em": linha["criado_em"],
+        "expira_em": linha["expira_em"],
+    }
