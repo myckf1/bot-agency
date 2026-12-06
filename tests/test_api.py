@@ -27,11 +27,11 @@ def test_dashboard_abre_e_mostra_o_painel(cliente):
     assert "Fila de tarefas" in resposta.text
 
 
-def test_lista_os_7_bots_iniciais(cliente):
+def test_lista_os_8_bots_iniciais(cliente):
     resposta = cliente.get("/bots")
     assert resposta.status_code == 200
     nomes = {bot["nome"] for bot in resposta.json()}
-    assert nomes == {"atendimento", "redes_sociais", "marketplace", "afiliados", "pesquisa", "dados", "automacao"}
+    assert nomes == {"atendimento", "redes_sociais", "marketplace", "afiliados", "pesquisa", "dados", "automacao", "caca_clientes"}
     assert all(bot["ativo"] for bot in resposta.json())
     papeis = {bot["nome"]: bot["papel"] for bot in resposta.json()}
     assert papeis["atendimento"] == "Suporte e triagem"

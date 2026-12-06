@@ -22,10 +22,11 @@ from app.bots.base import BotBase, campo_obrigatorio
 class MarketplaceBot(BotBase):
     nome = "marketplace"
     descricao = "Consulta produtos, preços, estoque e registra pedidos (dados de exemplo locais)."
-    capacidades = ["marketplace", "produtos", "precos", "estoque", "pedidos"]
-    palavras_chave = ["produto", "produtos", "preco", "preço", "estoque", "pedido", "pedidos", "catalogo", "catálogo", "comprar"]
+    capacidades = ["marketplace", "produtos", "precos", "estoque", "pedidos", "fotos"]
+    palavras_chave = ["produto", "produtos", "preco", "preço", "estoque", "pedido", "pedidos", "catalogo", "catálogo", "comprar", "foto", "fotos"]
     papel = "Catálogo e pedidos"
     prioridade = 7
+    skills = ["caca-ofertas-geral", "smb_product_shots", "remember_products"]
 
     def __init__(self) -> None:
         self.adaptador = obter_adaptador("exemplo")

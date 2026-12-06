@@ -8,6 +8,9 @@ Ações (campo `acao` na entrada):
 - listar_campanhas: campanhas de exemplo com cliques, vendas e comissão
 - gerar_link: monta um link de exemplo para um produto/campanha
 - relatorio_comissoes: totais por campanha e geral
+- roteiro: estrutura de roteiro de vídeo curto (gancho, problema,
+  demonstração, resultado, CTA) para um produto, seguindo a skill
+  affiliate-tiktok-script-writer. É um rascunho: revise antes de gravar.
 - resumo: visão geral (campanhas ativas, cliques, vendas, comissões)
 """
 
@@ -29,10 +32,11 @@ def _slug(texto: str) -> str:
 class AfiliadosBot(BotBase):
     nome = "afiliados"
     descricao = "Gera links, acompanha campanhas e relata comissões (dados de exemplo locais)."
-    capacidades = ["afiliados", "links", "campanhas", "comissoes", "relatorios"]
-    palavras_chave = ["afiliado", "afiliados", "link", "links", "campanha", "campanhas", "comissao", "comissão", "comissoes", "relatorio", "relatório", "ganho", "ganhos"]
+    capacidades = ["afiliados", "links", "campanhas", "comissoes", "relatorios", "roteiros", "landing_pages", "ofertas", "cupons"]
+    palavras_chave = ["afiliado", "afiliados", "link", "links", "campanha", "campanhas", "comissao", "comissão", "comissoes", "relatorio", "relatório", "ganho", "ganhos", "roteiro", "roteiros", "script", "scripts", "gancho", "ganchos", "roteirista", "landing", "pagina", "página", "cupom", "cupons", "cacar", "caca", "caça", "oferta", "ofertas", "desconto", "descontos", "tiktok", "shop"]
     papel = "Afiliados e comissões"
     prioridade = 7
+    skills = ["tiktok-shop-afiliado", "affiliate-tiktok-script-writer", "affiliate-landing-page-creator", "caca-ofertas-geral"]
 
     def __init__(self) -> None:
         caminho = os.path.join(os.path.dirname(__file__), "data", "campanhas_exemplo.json")
@@ -58,6 +62,30 @@ class AfiliadosBot(BotBase):
                     "campanha": campanha,
                     "link": link,
                     "aviso": "Link de exemplo — troque o domínio pelo da sua plataforma de afiliados.",
+                },
+            )
+        if acao == "roteiro":
+            produto = campo_obrigatorio(entrada, "produto")
+            preco = entrada.get("preco", "preço a conferir na página do produto")
+            return self._resultado(
+                f"Rascunho de roteiro pronto para '{produto}' (revise antes de gravar).",
+                {
+                    "acao": acao,
+                    "produto": produto,
+                    "estrutura": {
+                        "gancho_0_3s": f"Você ainda paga caro por {produto}?",
+                        "problema": "O preço alto e a dúvida se vale a pena.",
+                        "demonstracao": f"Mostrar {produto} em uso, detalhe por detalhe.",
+                        "resultado": "O que muda no dia a dia de quem usa.",
+                        "cta_duplo": f"Preço: {preco}. Link no comentário fixado e na bio.",
+                    },
+                    "duracao_sugerida_segundos": "21 a 34",
+                    "regras": [
+                        "Preço antigo antes do preço novo",
+                        "Link de afiliado no comentário fixado, não só na bio",
+                        "Sem promessa inventada: só o que a página do produto confirma",
+                    ],
+                    "aviso": "Rascunho gerado a partir da skill affiliate-tiktok-script-writer. Revise o texto e confira o preço ao vivo antes de gravar.",
                 },
             )
         if acao in ("relatorio_comissoes", "resumo"):
@@ -86,6 +114,6 @@ class AfiliadosBot(BotBase):
                 {"acao": acao, "totais": totais, "por_campanha": por_campanha, "fonte": "dados de exemplo locais"},
             )
         return self._erro(
-            f"Ação desconhecida: '{acao}'. Use listar_campanhas, gerar_link, relatorio_comissoes ou resumo.",
+            f"Ação desconhecida: '{acao}'. Use listar_campanhas, gerar_link, relatorio_comissoes, roteiro ou resumo.",
             {"acao": acao},
         )

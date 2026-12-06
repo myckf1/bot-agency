@@ -24,10 +24,11 @@ def _para_numero(valor):
 class DadosBot(BotBase):
     nome = "dados"
     descricao = "Resume CSV e JSON com estatísticas."
-    capacidades = ["dados", "csv", "json", "estatisticas"]
-    palavras_chave = ["dados", "csv", "json", "planilha", "estatistica", "estatísticas", "media", "média", "resumo", "relatorio", "relatório"]
+    capacidades = ["dados", "csv", "json", "estatisticas", "listas"]
+    palavras_chave = ["dados", "csv", "json", "planilha", "estatistica", "estatísticas", "media", "média", "resumo", "relatorio", "relatório", "salvar", "lista", "listas", "lembrar", "guardar"]
     papel = "Dados e relatórios"
     prioridade = 6
+    skills = ["remember_products", "social_content_performance"]
 
     def executar(self, entrada: dict) -> dict:
         formato = str(campo_obrigatorio(entrada, "formato")).lower()

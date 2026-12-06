@@ -23,10 +23,11 @@ def _normalizar(texto: str) -> str:
 class AtendimentoBot(BotBase):
     nome = "atendimento"
     descricao = "Responde perguntas frequentes e faz triagem de mensagens."
-    capacidades = ["atendimento", "faq", "triagem"]
-    palavras_chave = ["atendimento", "suporte", "duvida", "dúvida", "pergunta", "cliente", "ajuda", "responder", "triagem", "humano"]
+    capacidades = ["atendimento", "faq", "triagem", "followup"]
+    palavras_chave = ["atendimento", "suporte", "duvida", "dúvida", "pergunta", "cliente", "ajuda", "responder", "triagem", "humano", "followup", "follow", "retorno", "posvenda"]
     papel = "Suporte e triagem"
     prioridade = 8
+    skills = ["customer_outreach"]
 
     def __init__(self) -> None:
         caminho = os.path.join(os.path.dirname(__file__), "data", "faq.json")

@@ -65,7 +65,7 @@
 
   <section>
     <h2>Bots <button class="sec" onclick="carregar()">↻ Atualizar</button></h2>
-    <table><thead><tr><th>Bot</th><th>Papel</th><th>Prioridade</th><th>Capacidades</th><th>Estado</th><th>Execuções</th><th>Ações</th></tr></thead>
+    <table><thead><tr><th>Bot</th><th>Papel</th><th>Prioridade</th><th>Capacidades</th><th>Skills</th><th>Estado</th><th>Execuções</th><th>Ações</th></tr></thead>
     <tbody id="tabela-bots"></tbody></table>
     <div id="detalhe-bot" style="margin-top:12px"></div>
   </section>
@@ -97,7 +97,7 @@ async function carregar() {
     const ok = execs.filter(t => t.estado === 'concluída').length;
     return `<tr>
     <td><b><a href="#" onclick="verBot('${b.nome}'); return false;" style="color:#c4b5fd">${b.nome}</a></b><br><span class="muted">${b.descricao}</span></td>
-    <td>${b.papel || '—'}</td><td>${b.prioridade}</td><td>${b.capacidades.join(', ')}</td>
+    <td>${b.papel || '—'}</td><td>${b.prioridade}</td><td>${b.capacidades.join(', ')}</td><td>${(b.skills || []).join(', ') || '—'}</td>
     <td class="${b.ativo ? 'ativo' : 'inativo'}">${b.ativo ? 'ativo' : 'inativo'}</td>
     <td>${ok}/${execs.length}</td>
     <td>
@@ -121,7 +121,7 @@ async function verBot(nome) {
   const d = await api(`/bots/${nome}`);
   const linhas = d.historico.map(h => `<tr><td>#${h.tarefa_id}</td><td>${h.titulo}</td><td>${estadoHtml(h.estado)}</td><td class="mono">${h.resultado || ''}</td><td>${h.atualizado_em}</td></tr>`).join('');
   document.getElementById('detalhe-bot').innerHTML = `<h3>Bot ${d.nome} — ${d.papel || ''}</h3>
-    <p class="muted">${d.descricao} · prioridade ${d.prioridade} · ${d.ativo ? 'ativo' : 'inativo'} · execuções: ${d.resultados.total_execucoes} (${d.resultados.concluidas} concluídas, ${d.resultados.falhadas} falhadas, ${d.resultados.pendentes} pendentes)</p>
+    <p class="muted">${d.descricao} · prioridade ${d.prioridade} · ${d.ativo ? 'ativo' : 'inativo'} · skills: ${(d.skills || []).join(', ') || 'nenhuma'} · execuções: ${d.resultados.total_execucoes} (${d.resultados.concluidas} concluídas, ${d.resultados.falhadas} falhadas, ${d.resultados.pendentes} pendentes)</p>
     <table><thead><tr><th>#</th><th>Tarefa</th><th>Estado</th><th>Resultado</th><th>Quando</th></tr></thead><tbody>${linhas || '<tr><td colspan="5">Sem execuções ainda.</td></tr>'}</tbody></table>`;
 }
 async function mudarBot(nome, ativar) {

@@ -20,6 +20,10 @@ class BotBase:
     capacidades: list[str] = []
     # Palavras que o gerente usa para rotear tarefas por análise de texto.
     palavras_chave: list[str] = []
+    # Skills (playbooks) que este bot sabe usar. São referências aos nomes
+    # das skills do escritório — o bot segue o playbook da skill quando
+    # executa uma tarefa da sua área.
+    skills: list[str] = []
     # Papel do bot na agência e prioridade (1 baixa – 10 alta) para desempate.
     papel: str = ""
     prioridade: int = 5

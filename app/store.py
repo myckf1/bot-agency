@@ -43,6 +43,7 @@ def init_db() -> None:
                 ativo INTEGER NOT NULL DEFAULT 1,
                 papel TEXT NOT NULL DEFAULT '',
                 prioridade INTEGER NOT NULL DEFAULT 5,
+                skills TEXT NOT NULL DEFAULT '[]',
                 criado_em TEXT NOT NULL
             );
             CREATE TABLE IF NOT EXISTS tarefas (
@@ -88,6 +89,7 @@ def _migrar(conexao) -> None:
     for coluna, definicao in (
         ("papel", "TEXT NOT NULL DEFAULT ''"),
         ("prioridade", "INTEGER NOT NULL DEFAULT 5"),
+        ("skills", "TEXT NOT NULL DEFAULT '[]'"),
     ):
         if coluna not in colunas_bots:
             conexao.execute(f"ALTER TABLE bots ADD COLUMN {coluna} {definicao}")
@@ -105,13 +107,15 @@ def salvar_bot(
     ativo: bool = True,
     papel: str = "",
     prioridade: int = 5,
+    skills: list | None = None,
 ) -> dict:
     with _conectar() as conexao:
         conexao.execute(
-            "INSERT INTO bots (nome, descricao, capacidades, ativo, papel, prioridade, criado_em)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?)"
+            "INSERT INTO bots (nome, descricao, capacidades, ativo, papel, prioridade, skills, criado_em)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
             " ON CONFLICT(nome) DO UPDATE SET descricao=excluded.descricao,"
-            " capacidades=excluded.capacidades, papel=excluded.papel, prioridade=excluded.prioridade",
+            " capacidades=excluded.capacidades, papel=excluded.papel,"
+            " prioridade=excluded.prioridade, skills=excluded.skills",
             (
                 nome,
                 descricao,
@@ -119,6 +123,7 @@ def salvar_bot(
                 int(ativo),
                 papel,
                 prioridade,
+                json.dumps(skills or [], ensure_ascii=False),
                 _agora(),
             ),
         )
@@ -161,6 +166,7 @@ def _bot_para_dict(linha) -> dict:
         "ativo": bool(linha["ativo"]),
         "papel": linha["papel"] if "papel" in linha.keys() else "",
         "prioridade": linha["prioridade"] if "prioridade" in linha.keys() else 5,
+        "skills": json.loads(linha["skills"]) if "skills" in linha.keys() and linha["skills"] else [],
         "criado_em": linha["criado_em"],
     }
 

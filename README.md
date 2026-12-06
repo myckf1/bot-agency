@@ -11,19 +11,67 @@ segredo vai para variáveis de ambiente (`.env`).
 
 ## Bots iniciais
 
-| Bot | Papel | Prioridade | Capacidades | O que faz |
-| --- | --- | --- | --- | --- |
-| `atendimento` | Suporte e triagem | 8 | atendimento, faq, triagem | Responde perguntas frequentes (base local `faq.json`) e encaminha para humano quando não sabe |
-| `redes_sociais` | Conteúdo e redes sociais | 7 | redes_sociais, posts, legendas, calendario, metricas | Prepara legenda + hashtags + horário, monta calendário de posts e mede resultados do histórico local. **Nunca publica sozinho** — sempre aguarda aprovação humana |
-| `marketplace` | Catálogo e pedidos | 7 | marketplace, produtos, precos, estoque, pedidos | Consulta produtos, preços e estoque; registra pedidos. Usa o adaptador de exemplo (dados locais fictícios) — integrações reais plugam em `app/adapters/` |
-| `afiliados` | Afiliados e comissões | 7 | afiliados, links, campanhas, comissoes, relatorios | Gera links de exemplo, acompanha campanhas e relata comissões (dados locais fictícios) |
-| `pesquisa` | Pesquisa e inteligência | 6 | pesquisa, web, resumo | Pesquisa na web pública (DuckDuckGo, reserva: Wikipédia) e resume com fontes |
-| `dados` | Dados e relatórios | 6 | dados, csv, json, estatisticas | Resume CSV/JSON: contagens, médias, mín/máx/soma e valores mais frequentes |
-| `automacao` | Monitoramento e automação | 5 | automacao, monitoramento, preco | Verifica se um site respondeu e se mudou (hash); procura preços em R$ na página |
+| Bot | Papel | Prioridade | Capacidades | Skills | O que faz |
+| --- | --- | --- | --- | --- | --- |
+| `atendimento` | Suporte e triagem | 8 | atendimento, faq, triagem, followup | customer_outreach | Responde perguntas frequentes (base local `faq.json`) e encaminha para humano quando não sabe |
+| `redes_sociais` | Conteúdo e redes sociais | 7 | redes_sociais, posts, legendas, calendario, metricas, pinterest, stories | social_publishing, social_content_performance, pinterest-afiliado | Prepara legenda + hashtags + horário, monta calendário de posts e mede resultados do histórico local. **Nunca publica sozinho** — sempre aguarda aprovação humana |
+| `marketplace` | Catálogo e pedidos | 7 | marketplace, produtos, precos, estoque, pedidos, fotos | caca-ofertas-geral, smb_product_shots, remember_products | Consulta produtos, preços e estoque; registra pedidos. Usa o adaptador de exemplo (dados locais fictícios) — integrações reais plugam em `app/adapters/` |
+| `afiliados` | Afiliados e comissões | 7 | afiliados, links, campanhas, comissoes, relatorios, roteiros, landing_pages, ofertas, cupons | tiktok-shop-afiliado, affiliate-tiktok-script-writer, affiliate-landing-page-creator, caca-ofertas-geral | Gera links de exemplo, acompanha campanhas e relata comissões (dados locais fictícios); prepara roteiros de vídeo curto e páginas de venda |
+| `pesquisa` | Pesquisa e inteligência | 6 | pesquisa, web, resumo, imagens | image_search, caca-ofertas-geral | Pesquisa na web pública (DuckDuckGo, reserva: Wikipédia) e resume com fontes |
+| `dados` | Dados e relatórios | 6 | dados, csv, json, estatisticas, listas | remember_products, social_content_performance | Resume CSV/JSON: contagens, médias, mín/máx/soma e valores mais frequentes |
+| `automacao` | Monitoramento e automação | 5 | automacao, monitoramento, preco | — (nenhuma) | Verifica se um site respondeu e se mudou (hash); procura preços em R$ na página |
+| `caca_clientes` | Prospecção de clientes | 8 | prospeccao, clientes, outreach, marcas, parcerias | customer_outreach | Prospecta marcas para parcerias de UGC e freela: sugere segmentos, prepara o rascunho da abordagem e monta a estrutura do mídia kit. **Nunca envia sozinho** — o Myck aprova cada abordagem antes do envio |
 
-Cada bot tem **papel, prioridade, status (ativo/inativo), resultados e
+Cada bot tem **papel, prioridade, status (ativo/inativo), skills, resultados e
 histórico de execuções** — visíveis em `GET /bots`, em
 `GET /bots/{nome}` e no dashboard (clique no nome do bot).
+
+### Skills: quem usa o quê
+
+As skills são os playbooks do escritório. Cada skill tem **um dono
+principal** e, no máximo, um secundário. A distribuição está no
+`bots.yaml` (campo `skills:`) e nas classes dos bots:
+
+| Skill | Dono principal | Secundário |
+| --- | --- | --- |
+| `tiktok-shop-afiliado` | `afiliados` | — |
+| `affiliate-tiktok-script-writer` | `afiliados` | — |
+| `affiliate-landing-page-creator` | `afiliados` | — |
+| `caca-ofertas-geral` | `afiliados` | `marketplace`, `pesquisa` (*) |
+| `social_publishing` | `redes_sociais` | — |
+| `social_content_performance` | `redes_sociais` | `dados` |
+| `pinterest-afiliado` | `redes_sociais` | — |
+| `customer_outreach` | `caca_clientes` | `atendimento` |
+| `smb_product_shots` | `marketplace` | — |
+| `remember_products` | `marketplace` | `dados` |
+| `image_search` | `pesquisa` | — |
+
+(*) Exceção: `caca-ofertas-geral` é compartilhada por três bots porque
+caçar ofertas alimenta os três — links de afiliado (`afiliados`),
+catálogo e pedidos (`marketplace`) e pesquisa de achados (`pesquisa`).
+
+O `automacao` não tem skill direta: ele é infraestrutura (verificar e
+monitorar sites e preços), não um playbook de conteúdo, venda ou
+prospecção. Os outros bots usam o `automacao` quando precisam checar um
+site ou um preço.
+
+### O bot novo: `caca_clientes` (Caça-Clientes)
+
+É o bot de prospecção do escritório: acha marcas que já anunciam com
+criadores e prepara a abordagem para parcerias de UGC e freela.
+
+Ações (campo `acao` na entrada):
+- `preparar_abordagem` (padrão): rascunho de abordagem para uma marca
+  (`marca` e `nicho` obrigatórios; `produto`, `canal` e `tom` opcionais).
+  O resultado traz `enviado: False` e `requer_aprovacao_humana: True`.
+- `listar_segmentos`: 5 segmentos sugeridos (suplementos, beleza, casa,
+  eletrônicos, moda) com o porquê e onde procurar.
+- `midia_kit`: estrutura do mídia kit — o humano preenche os números
+  reais antes de enviar.
+- `resumo`: visão geral do bot.
+
+Limite honesto: fechar cliente exige o Myck (gravar, negociar, receber).
+Nenhum bot assina contrato ou negocia preço sozinho.
 
 ## Como o gerente escolhe o bot (roteamento)
 
@@ -50,6 +98,19 @@ Exemplo: uma tarefa com `capacidade: "qualquer"` e título "Consultar
 preço do produto" vai para o `marketplace` (palavras "preço" e "produto",
 4 pontos). Uma tarefa com `capacidade: "atendimento"` vai para o
 `atendimento` (10 pontos pela capacidade, mais as palavras-chave).
+
+Exemplos de roteamento (todos com `capacidade: "qualquer"`):
+
+| Tarefa | Vai para | Por quê |
+| --- | --- | --- |
+| "Prospectar marcas de suplemento para parceria UGC" | `caca_clientes` | prospectar + marcas + parceria + ugc (8 pontos) |
+| "Escrever roteiro TikTok do Poedagar" | `afiliados` | roteiro + tiktok (4 pontos; `redes_sociais` só tem tiktok) |
+| "Criar post Pinterest de oferta" | `redes_sociais` | post + pinterest (4 pontos; `afiliados` só tem oferta) |
+| "Caçar cupons de creatina" | `afiliados` | caçar + cupons (4 pontos) — decisão: caça de ofertas e cupons é do `afiliados`, dono principal da skill `caca-ofertas-geral`; o `marketplace` só usa a skill como apoio ao catálogo |
+| "Buscar imagem do relógio" | `pesquisa` | buscar + imagem (4 pontos) |
+| "Salvar produto na lista de desejos" | `dados` | salvar + lista (4 pontos; `marketplace` só tem produto) |
+| "Fazer follow-up com cliente" | `atendimento` | follow-up + cliente (4 pontos; `caca_clientes` só tem cliente) |
+| "Verificar se o site da loja mudou" | `automacao` | verificar + site (4 pontos) |
 
 ## Instalação local
 
@@ -279,6 +340,7 @@ bot-agency/
 │   ├── bots/            # Bots especializados (mesma interface BotBase)
 │   │   ├── atendimento.py / redes_sociais.py / marketplace.py
 │   │   ├── afiliados.py / pesquisa.py / dados.py / automacao.py
+│   │   └── caca_clientes.py
 │   │   ├── http.py      # Cliente HTTP (proxy + TLS do ambiente)
 │   │   └── data/faq.json + campanhas_exemplo.json
 │   └── static/index.html  # Dashboard (HTML + JS, sem build)

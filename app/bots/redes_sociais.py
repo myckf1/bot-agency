@@ -35,10 +35,11 @@ def _slug(palavra: str) -> str:
 class RedesSociaisBot(BotBase):
     nome = "redes_sociais"
     descricao = "Prepara posts, monta calendário e mede resultados (nunca publica sozinho)."
-    capacidades = ["redes_sociais", "posts", "legendas", "calendario", "metricas"]
-    palavras_chave = ["post", "posts", "legenda", "legendas", "reels", "instagram", "tiktok", "calendario", "calendário", "conteudo", "conteúdo", "hashtag", "metricas", "métricas"]
+    capacidades = ["redes_sociais", "posts", "legendas", "calendario", "metricas", "pinterest", "stories"]
+    palavras_chave = ["post", "posts", "legenda", "legendas", "reels", "instagram", "tiktok", "calendario", "calendário", "conteudo", "conteúdo", "hashtag", "metricas", "métricas", "pinterest", "pin", "pins", "story", "stories", "publicar", "publicacao", "publicação"]
     papel = "Conteúdo e redes sociais"
     prioridade = 7
+    skills = ["social_publishing", "social_content_performance", "pinterest-afiliado"]
 
     def executar(self, entrada: dict) -> dict:
         acao = str(entrada.get("acao", "preparar_post")).lower()

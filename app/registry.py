@@ -13,6 +13,7 @@ import yaml
 from app.bots.afiliados import AfiliadosBot
 from app.bots.atendimento import AtendimentoBot
 from app.bots.automacao import AutomacaoBot
+from app.bots.caca_clientes import CacaClientesBot
 from app.bots.dados import DadosBot
 from app.bots.marketplace import MarketplaceBot
 from app.bots.pesquisa import PesquisaBot
@@ -28,6 +29,7 @@ CLASSES_DISPONIVEIS = {
     "pesquisa": PesquisaBot,
     "dados": DadosBot,
     "automacao": AutomacaoBot,
+    "caca_clientes": CacaClientesBot,
 }
 
 CAMINHO_YAML_PADRAO = os.path.join(os.path.dirname(os.path.dirname(__file__)), "bots.yaml")
@@ -44,7 +46,7 @@ def carregar_yaml(caminho: str = CAMINHO_YAML_PADRAO) -> list[dict]:
 
 def sincronizar_bots(caminho_yaml: str = CAMINHO_YAML_PADRAO) -> list[dict]:
     """Insere no banco os bots do YAML que ainda não existem (e atualiza
-    papel/prioridade/descrição dos que já existem)."""
+    papel/prioridade/descrição/capacidades/skills dos que já existem)."""
     store.init_db()
     sincronizados = []
     for bot in carregar_yaml(caminho_yaml):
@@ -59,6 +61,7 @@ def sincronizar_bots(caminho_yaml: str = CAMINHO_YAML_PADRAO) -> list[dict]:
             ativo=bot.get("ativo", True),
             papel=bot.get("papel", getattr(classe, "papel", "")),
             prioridade=bot.get("prioridade", getattr(classe, "prioridade", 5)),
+            skills=bot.get("skills", getattr(classe, "skills", [])),
         )
         sincronizados.append(store.buscar_bot(nome))
     return sincronizados

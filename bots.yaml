@@ -1,46 +1,64 @@
 # Bot Agency — bots iniciais (o gerente só distribui para bots ativos)
 # papel: o papel do bot na agência. prioridade: 1 (baixa) a 10 (alta);
 # em empate de pontuação no roteamento, vence a maior prioridade.
+# skills: playbooks do escritório que o bot sabe usar. Cada skill tem UM
+# dono principal; no máximo um secundário. Exceção: caca-ofertas-geral é
+# compartilhada (afiliados + marketplace + pesquisa) porque caçar ofertas
+# alimenta os três: links de afiliado, catálogo e pesquisa de achados.
 bots:
   - nome: atendimento
     descricao: Responde perguntas frequentes e faz triagem de mensagens.
     papel: Suporte e triagem
     prioridade: 8
-    capacidades: [atendimento, faq, triagem]
+    capacidades: [atendimento, faq, triagem, followup]
+    skills: [customer_outreach]
     ativo: true
   - nome: redes_sociais
     descricao: Prepara posts, monta calendário e mede resultados (nunca publica sozinho).
     papel: Conteúdo e redes sociais
     prioridade: 7
-    capacidades: [redes_sociais, posts, legendas, calendario, metricas]
+    capacidades: [redes_sociais, posts, legendas, calendario, metricas, pinterest, stories]
+    skills: [social_publishing, social_content_performance, pinterest-afiliado]
     ativo: true
   - nome: marketplace
     descricao: Consulta produtos, preços, estoque e registra pedidos (dados de exemplo locais).
     papel: Catálogo e pedidos
     prioridade: 7
-    capacidades: [marketplace, produtos, precos, estoque, pedidos]
+    capacidades: [marketplace, produtos, precos, estoque, pedidos, fotos]
+    skills: [caca-ofertas-geral, smb_product_shots, remember_products]
     ativo: true
   - nome: afiliados
     descricao: Gera links, acompanha campanhas e relata comissões (dados de exemplo locais).
     papel: Afiliados e comissões
     prioridade: 7
-    capacidades: [afiliados, links, campanhas, comissoes, relatorios]
+    capacidades: [afiliados, links, campanhas, comissoes, relatorios, roteiros, landing_pages, ofertas, cupons]
+    skills: [tiktok-shop-afiliado, affiliate-tiktok-script-writer, affiliate-landing-page-creator, caca-ofertas-geral]
     ativo: true
   - nome: pesquisa
     descricao: Pesquisa na web e resume achados com fontes.
     papel: Pesquisa e inteligência
     prioridade: 6
-    capacidades: [pesquisa, web, resumo]
+    capacidades: [pesquisa, web, resumo, imagens]
+    skills: [image_search, caca-ofertas-geral]
     ativo: true
   - nome: dados
     descricao: Resume CSV e JSON com estatísticas.
     papel: Dados e relatórios
     prioridade: 6
-    capacidades: [dados, csv, json, estatisticas]
+    capacidades: [dados, csv, json, estatisticas, listas]
+    skills: [remember_products, social_content_performance]
     ativo: true
   - nome: automacao
     descricao: Verifica sites e preços em páginas públicas.
     papel: Monitoramento e automação
     prioridade: 5
     capacidades: [automacao, monitoramento, preco]
+    skills: []
+    ativo: true
+  - nome: caca_clientes
+    descricao: Prospecta marcas para parcerias de UGC e freela (prepara a abordagem; nunca envia sozinho).
+    papel: Prospecção de clientes
+    prioridade: 8
+    capacidades: [prospeccao, clientes, outreach, marcas, parcerias]
+    skills: [customer_outreach]
     ativo: true

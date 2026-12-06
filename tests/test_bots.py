@@ -228,3 +228,23 @@ def test_afiliados_resumo():
     resultado = bot.executar({"acao": "resumo"})
     assert resultado["ok"] is True
     assert resultado["detalhes"]["totais"]["campanhas_ativas"] == 2
+
+
+def test_afiliados_roteiro_estrutura():
+    bot = AfiliadosBot()
+    resultado = bot.executar({"acao": "roteiro", "produto": "Relógio Poedagar", "preco": "R$ 79,90"})
+    assert resultado["ok"] is True
+    estrutura = resultado["detalhes"]["estrutura"]
+    assert set(estrutura) == {"gancho_0_3s", "problema", "demonstracao", "resultado", "cta_duplo"}
+    assert "Relógio Poedagar" in estrutura["gancho_0_3s"]
+    assert "R$ 79,90" in estrutura["cta_duplo"]
+
+
+def test_afiliados_roteiro_exige_produto():
+    bot = AfiliadosBot()
+    try:
+        bot.executar({"acao": "roteiro"})
+    except ValueError as erro:
+        assert "produto" in str(erro)
+    else:
+        raise AssertionError("Devia levantar ValueError sem 'produto'")

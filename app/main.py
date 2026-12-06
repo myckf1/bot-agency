@@ -55,6 +55,7 @@ class NovoBot(BaseModel):
     ativo: bool = True
     papel: str = ""
     prioridade: int = 5
+    skills: list[str] = []
 
 
 @app.get("/", include_in_schema=False)
@@ -118,7 +119,7 @@ def cadastrar_bot(bot: NovoBot):
     if store.buscar_bot(bot.nome):
         raise HTTPException(status_code=409, detail=f"Bot '{bot.nome}' já existe")
     criado = store.salvar_bot(
-        bot.nome, bot.descricao, bot.capacidades, bot.ativo, bot.papel, bot.prioridade
+        bot.nome, bot.descricao, bot.capacidades, bot.ativo, bot.papel, bot.prioridade, bot.skills
     )
     store.registrar_log(None, "info", f"Bot '{bot.nome}' cadastrado")
     return criado

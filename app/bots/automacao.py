@@ -34,6 +34,10 @@ class AutomacaoBot(BotBase):
     palavras_chave = ["automacao", "automação", "monitorar", "monitoramento", "verificar", "site", "preco", "preço", "mudanca", "mudança", "agendar"]
     papel = "Monitoramento e automação"
     prioridade = 5
+    # Sem skill direta: automação é infraestrutura (verificar e monitorar),
+    # não um playbook de conteúdo, venda ou prospecção. Os outros bots usam
+    # o automacao quando precisam checar um site ou preço.
+    skills: list[str] = []
 
     def executar(self, entrada: dict) -> dict:
         url = campo_obrigatorio(entrada, "url")

@@ -80,10 +80,11 @@ def buscar_wikipedia(termo: str, limite: int = 5) -> list[dict]:
 class PesquisaBot(BotBase):
     nome = "pesquisa"
     descricao = "Pesquisa na web e resume achados com fontes."
-    capacidades = ["pesquisa", "web", "resumo"]
-    palavras_chave = ["pesquisa", "pesquisar", "buscar", "busca", "fonte", "fontes", "resumo", "resumir", "investigar"]
+    capacidades = ["pesquisa", "web", "resumo", "imagens"]
+    palavras_chave = ["pesquisa", "pesquisar", "buscar", "busca", "fonte", "fontes", "resumo", "resumir", "investigar", "imagem", "imagens", "foto", "fotos"]
     papel = "Pesquisa e inteligência"
     prioridade = 6
+    skills = ["image_search", "caca-ofertas-geral"]
 
     def executar(self, entrada: dict) -> dict:
         termo = campo_obrigatorio(entrada, "termo")
