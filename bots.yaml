@@ -14,10 +14,10 @@ bots:
     skills: [customer_outreach]
     ativo: true
   - nome: redes_sociais
-    descricao: Prepara posts, monta calendário e mede resultados (nunca publica sozinho).
+    descricao: "Prepara posts, monta calendário e mede resultados (nunca publica sozinho). Especialista YouTube: prepara Shorts, calendário de Shorts e análise de retenção."
     papel: Conteúdo e redes sociais
     prioridade: 7
-    capacidades: [redes_sociais, posts, legendas, calendario, metricas, pinterest, stories]
+    capacidades: [redes_sociais, posts, legendas, calendario, metricas, pinterest, stories, youtube, shorts]
     skills: [social_publishing, social_content_performance, pinterest-afiliado]
     ativo: true
   - nome: marketplace
