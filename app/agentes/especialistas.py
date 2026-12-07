@@ -12,7 +12,8 @@ caminho determinístico (orquestrador + bots) continua funcionando.
 
 Ferramentas por bot (nome, ação, precisa de aprovação):
 - redes_sociais: preparar_post (SIM), calendario, metricas,
-  relatorio_performance
+  relatorio_performance, preparar_short (SIM), calendario_shorts,
+  analise_retencao
 - afiliados: gerar_link, roteiro, landing, relatorio_comissoes
 - marketplace: listar_produtos, consultar_produto, verificar_estoque,
   criar_pedido (SIM — venda), cacar_ofertas
@@ -41,6 +42,12 @@ FERRAMENTAS = {
          "descricao": "Resultados do histórico local."},
         {"nome": "relatorio_performance", "acao": "relatorio_performance", "precisa_aprovacao": False,
          "descricao": "Relatório de performance dos posts preparados."},
+        {"nome": "preparar_short", "acao": "preparar_short", "precisa_aprovacao": True,
+         "descricao": "Prepara um Short do YouTube (título, descrição com link de afiliado, hashtags, formato 1080x1920). Rascunho, nunca publica."},
+        {"nome": "calendario_shorts", "acao": "calendario_shorts", "precisa_aprovacao": False,
+         "descricao": "Monta o calendário de Shorts (1 a 3 por dia)."},
+        {"nome": "analise_retencao", "acao": "analise_retencao", "precisa_aprovacao": False,
+         "descricao": "Relatório de retenção de Shorts (histórico local + métricas do YouTube Studio informadas)."},
     ],
     "afiliados": [
         {"nome": "gerar_link", "acao": "gerar_link", "precisa_aprovacao": False,
@@ -142,6 +149,39 @@ def _metricas_redes() -> str:
 def _relatorio_performance() -> str:
     """Relatório de performance dos posts preparados (números reais do histórico)."""
     return _chamar_bot("redes_sociais", {"acao": "relatorio_performance"})
+
+
+def _preparar_short(tema: str, produto: str = "", preco: str = "", preco_antigo: str = "", link: str = "", duracao_segundos: int = 30) -> str:
+    """Prepara um Short do YouTube (rascunho, nunca publica sozinho)."""
+    entrada: dict = {"acao": "preparar_short", "tema": tema, "duracao_segundos": duracao_segundos}
+    if produto:
+        entrada["produto"] = produto
+    if preco:
+        entrada["preco"] = preco
+    if preco_antigo:
+        entrada["preco_antigo"] = preco_antigo
+    if link:
+        entrada["link"] = link
+    return _chamar_bot("redes_sociais", entrada)
+
+
+def _calendario_shorts(tema: str, dias: int = 7, shorts_por_dia: int = 1) -> str:
+    """Monta o calendário de Shorts para os próximos dias (1 a 3 por dia)."""
+    return _chamar_bot("redes_sociais", {"acao": "calendario_shorts", "tema": tema, "dias": dias, "shorts_por_dia": shorts_por_dia})
+
+
+def _analise_retencao(apv: float = None, swipe_away: float = None, loops: float = None, views: int = None) -> str:
+    """Relatório de retenção de Shorts (histórico local + métricas do Studio informadas)."""
+    entrada: dict = {"acao": "analise_retencao"}
+    if apv is not None:
+        entrada["apv"] = apv
+    if swipe_away is not None:
+        entrada["swipe_away"] = swipe_away
+    if loops is not None:
+        entrada["loops"] = loops
+    if views is not None:
+        entrada["views"] = views
+    return _chamar_bot("redes_sociais", entrada)
 
 
 def _gerar_link(produto: str, campanha: str = "geral") -> str:
@@ -256,7 +296,8 @@ def _buscar_preco(url: str) -> str:
 _FUNCOES = {
     "redes_sociais": [
         (_preparar_post, True), (_calendario, False), (_metricas_redes, False),
-        (_relatorio_performance, False),
+        (_relatorio_performance, False), (_preparar_short, True),
+        (_calendario_shorts, False), (_analise_retencao, False),
     ],
     "afiliados": [
         (_gerar_link, False), (_roteiro, False), (_landing, False),

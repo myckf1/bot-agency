@@ -14,6 +14,7 @@ from app.agentes.guardrails import limpar_prompt, validar_entrada, validar_saida
 def test_toda_ferramenta_sensivel_exige_aprovacao():
     sensiveis = {
         ("redes_sociais", "preparar_post"),
+        ("redes_sociais", "preparar_short"),
         ("marketplace", "criar_pedido"),
         ("caca_clientes", "preparar_abordagem"),
         ("sdr", "gerar_copy"),
