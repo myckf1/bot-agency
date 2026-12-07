@@ -120,24 +120,82 @@ def test_skills_por_bot():
         "affiliate-tiktok-script-writer",
         "affiliate-landing-page-creator",
         "caca-ofertas-geral",
+        "verified-affiliate-link",
+        "coupon-pairing",
+        "commission-reconciliation",
+        "deal-verification",
     ]
     assert bots["redes_sociais"] == [
         "social_publishing",
         "social_content_performance",
         "pinterest-afiliado",
+        "mike-video-production",
+        "channel-calendar",
+        "youtube-shorts-desk",
+        "prepublish-price-gate",
     ]
-    assert bots["marketplace"] == ["caca-ofertas-geral", "smb_product_shots", "remember_products"]
-    assert bots["pesquisa"] == ["image_search", "caca-ofertas-geral"]
-    assert bots["dados"] == ["remember_products", "social_content_performance"]
-    assert bots["caca_clientes"] == ["customer_outreach"]
-    assert bots["atendimento"] == ["customer_outreach"]
-    # O SDR não tem skill própria: o copy dele segue o playbook
-    # customer_outreach (dono principal: caca_clientes).
-    assert bots["sdr"] == []
-    assert bots["automacao"] == []
-    # A Central não tem skill própria (como o SDR): segue o playbook
-    # customer_outreach como referência (dono principal: caca_clientes).
-    assert bots["central"] == []
+    assert bots["marketplace"] == [
+        "caca-ofertas-geral",
+        "smb_product_shots",
+        "remember_products",
+        "catalog-integrity",
+        "catalog-sync",
+        "product-request-routing",
+        "safe-product-assets",
+    ]
+    assert bots["pesquisa"] == [
+        "image_search",
+        "caca-ofertas-geral",
+        "evidence-research",
+        "product-discovery",
+        "trend-monitor",
+        "asset-provenance",
+    ]
+    assert bots["dados"] == [
+        "remember_products",
+        "social_content_performance",
+        "catalog-audit",
+        "affiliate-analytics",
+        "independent-qa",
+        "cost-audit",
+    ]
+    assert bots["caca_clientes"] == [
+        "customer_outreach",
+        "ethical-prospecting",
+        "ugc-brand-research",
+        "lead-handoff",
+    ]
+    assert bots["atendimento"] == [
+        "customer_outreach",
+        "verified-support",
+        "product-request-handoff",
+    ]
+    # Gênesis 2.0: o SDR ganhou skills próprias (antes seguia só o
+    # playbook customer_outreach do caca_clientes).
+    assert bots["sdr"] == [
+        "lead-qualification",
+        "crm-governance",
+        "outreach-review",
+        "proposal-draft",
+    ]
+    assert bots["automacao"] == [
+        "software-engineering",
+        "frontend-design",
+        "safe-deploy",
+        "workflow-engineering",
+        "worker-provisioning",
+        "integration-security",
+        "mobile-lab",
+        "incident-response",
+    ]
+    # Gênesis 2.0: a Central ganhou skills próprias (antes seguia só o
+    # playbook customer_outreach como referência).
+    assert bots["central"] == [
+        "inbox-router",
+        "channel-approval",
+        "human-escalation",
+        "knowledge-grounding",
+    ]
 
 
 def test_api_lista_skills_dos_bots():
@@ -145,9 +203,23 @@ def test_api_lista_skills_dos_bots():
         resposta = cliente.get("/bots")
     assert resposta.status_code == 200
     bots = {b["nome"]: b for b in resposta.json()}
-    assert bots["caca_clientes"]["skills"] == ["customer_outreach"]
+    assert bots["caca_clientes"]["skills"] == [
+        "customer_outreach",
+        "ethical-prospecting",
+        "ugc-brand-research",
+        "lead-handoff",
+    ]
     assert bots["afiliados"]["skills"][0] == "tiktok-shop-afiliado"
-    assert bots["automacao"]["skills"] == []
+    assert bots["automacao"]["skills"] == [
+        "software-engineering",
+        "frontend-design",
+        "safe-deploy",
+        "workflow-engineering",
+        "worker-provisioning",
+        "integration-security",
+        "mobile-lab",
+        "incident-response",
+    ]
 
 
 def test_registro_tem_10_classes():
